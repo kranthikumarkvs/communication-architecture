@@ -1,0 +1,169 @@
+# 08 — Communication preferences
+
+Confidence for this document: CONFIRMED unless a row says otherwise.
+
+"Preferences" here means every way a person can say yes or no to being contacted, and every place that answer is stored or applied. The consent model itself is in [07](07-consent-management-deep-dive.md).
+
+## What exists and what does not
+
+| Preference | Status | Where |
+|---|---|---|
+| Opt in or out per channel (email, SMS, push, phone call, WhatsApp) | CONFIRMED | Core API consent endpoint; section 1 |
+| Opt in or out per purpose (marketing, transactional) on a channel | CONFIRMED, only for locations on a non-default consent schema | [07](07-consent-management-deep-dive.md) |
+| Email unsubscribe link, one-click unsubscribe, mail-to unsubscribe | CONFIRMED | Section 2 |
+| SMS reply keywords (STOP, START and others) | CONFIRMED | Section 3 |
+| WhatsApp reply keywords | CONFIRMED | Section 4 |
+| Opt-out wording appended to SMS | CONFIRMED | Section 5 |
+| Legacy single flag `receive_marketing` | CONFIRMED as still read by email and push | Section 6 |
+| Quiet hours or do-not-disturb windows | NOT FOUND in the analysed repositories |  |
+| Frequency caps per member | NOT FOUND |  |
+| Preferred channel or channel fallback order | NOT FOUND |  |
+| Per-topic preferences (for example class reminders yes, offers no) | NOT FOUND |  |
+| Preferred language for messages | NOT FOUND. The SMS opt-out wording lookup is fixed to English: `communications/cmd/communications/internal/repo/send_sms/repo.go:L71-L89` |  |
+| A member-facing preference centre page | NOT FOUND. Front-end applications were not provided |  |
+
+`automations` applies per-workflow target limits and scheduling of its own (`automations/src/main/resources/application.properties:L44-L64`). Those are sender-side settings, not member preferences.
+
+## 1. Direct change through the Core API
+
+`PATCH /2.2/members/:id/consent` is the single write endpoint used by clients and by every indirect path below: `api/app/Config/routes/2.2/members.php:L33-L44`.
+
+- Two request formats are accepted: the older boolean per channel and the newer purposes per channel. Mixing them in one request is rejected: `api/app/Glofox/Domain/Users/Http/Requests/UpdateMemberConsentRequest.php:L42-L69`.
+- The endpoint answers 204 whether or not the change was stored: `api/app/Glofox/Domain/Users/Http/MembersConsentController.php:L16-L25`.
+- Requester rules differ by format; see "Who may change consent" in [07](07-consent-management-deep-dive.md).
+
+## 2. Email unsubscribe
+
+Marketing email carries three unsubscribe mechanisms. Transactional and system email carries none.
+
+| Mechanism | How it reaches Glofox | Evidence |
+|---|---|---|
+| Link in the body (`UNSUBSCRIBE_URL` token) | `GET` on the unsubscribe URL | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L375-L379`, `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L392-L416` |
+| `List-Unsubscribe` header with a URL, plus `List-Unsubscribe-Post` (one-click, RFC 8058) | `POST` on the same URL by the mailbox provider | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L305-L318` |
+| `List-Unsubscribe` header with a mail-to address | The reply is received by SendGrid inbound parse and posted to `/communications/v1/mailto-unsubscribe` | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L177-L234` |
+
+### 2.1 The `communications` unsubscribe endpoint
+
+Path: `/communications/v1/locations/{location_id}/users/{user_id}/unsubscribe?sig=…&consent=email` (`communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L29-L53`).
+
+| Method | Behaviour | Evidence |
+|---|---|---|
+| `HEAD` | Returns 200, changes nothing. Exists so mail-client prefetch is harmless | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L245-L247` |
+| `GET` | Shows a confirmation page when a per-location feature flag is on, or when the flag service cannot be read. When the flag is off, `GET` unsubscribes immediately | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L69-L87` |
+| `POST` | Verifies the signature, requires `consent=email`, sets email consent to false through the Core API, renders a result page | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L135-L165` |
+
+No login is needed. The link is protected by a signature: PBKDF2-SHA256 of the user ID with a configured salt (`communications/cmd/communications/internal/signature/signature.go:L10-L29`). Things to know about it:
+
+- It covers the user ID only. The location ID and the consent type in the URL are not signed.
+- It never expires and is the same for every email sent to that member.
+- A default salt is present in source and replaced from configuration at start-up (`communications/cmd/communications/main.go:L198-L201`).
+
+### 2.2 Mail-to unsubscribe
+
+The handler reads member ID, location ID and signature from the subject (separated by `@`) or the signature from the body between `***` markers, verifies it and sets email consent to false (`communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L189-L233`). It logs the raw request and, on signature problems, the email body (`communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L181`, `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L215-L223`). On most failures it returns without writing a response body.
+
+### 2.3 The `automations` unsubscribe endpoint
+
+Email sent by `automations` uses a different link: `/v3/automations/unsubscribe/{userId}?sig=…` (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/UnsubscribeUriBuilder.java:L18-L28`).
+
+A `GET` on that link unsubscribes straight away, with no confirmation step (`automations/interfaces/web/src/main/java/com/glofox/automations/interfaces/web/controllers/UnsubscribeController.java:L14-L35`, `automations/unsubscribe/src/main/java/com/glofox/automations/unsubscribe/application/commands/UnsubscribeCommandHandler.java:L35-L61`). Link scanners that follow `GET` requests can therefore unsubscribe a member. The `communications` endpoint was written to avoid exactly that, as its own code comment says.
+
+So two unsubscribe implementations are live side by side: one in `communications` (confirmation page, one-click, mail-to) and one in `automations` (immediate). Both end in the same Core API consent update. Which emails carry which link depends on who rendered the body: `automations` substitutes its own URL into the token before it publishes (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/BeeFreeEmailActionExecutor.java:L64-L69`); the headers are always added by `communications`.
+
+```mermaid
+sequenceDiagram
+    participant M as Member mail client
+    participant P as Mailbox provider
+    participant C as communications unsubscribe
+    participant A as automations unsubscribe
+    participant K as Core API
+    alt link rendered by communications
+        M->>C: GET unsubscribe link
+        C-->>M: confirmation page
+        M->>C: POST confirm
+        C->>K: PATCH consent email false
+    else one-click header
+        P->>C: POST List-Unsubscribe=One-Click
+        C->>K: PATCH consent email false
+    else link rendered by automations
+        M->>A: GET v3 automations unsubscribe
+        A->>K: update email consent false
+    end
+```
+
+## 3. SMS keywords
+
+Keywords are fixed in code. Opt-out: STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT. Opt-in: START, YES, UNSTOP (`communications/cmd/communications/internal/model/sms.go:L22-L25`).
+
+### 3.1 Current path in `communications`
+
+| # | What happens | Evidence |
+|---|---|---|
+| 1 | Twilio posts the inbound message to the location's inbound URL, set on the messaging service when it was created | `communications/cmd/communications/internal/twilio/messaging_service.go:L16-L66` |
+| 2 | The Twilio signature is validated with the location's auth token, **only when the environment is `platform`** | `communications/cmd/communications/internal/usecases/webhook/auth.go:L119-L129` |
+| 3 | Members are found by phone number and location | `communications/cmd/communications/internal/usecases/webhook/inbound_sms/service.go:L160-L173` |
+| 4 | The body is upper-cased and compared with the keyword lists. It is **not trimmed**, so "STOP " with a trailing space is not a keyword | `communications/cmd/communications/internal/usecases/webhook/inbound_sms/service.go:L248-L258` |
+| 5 | The purposes to change are chosen from the messaging service that received the reply (marketing, transactional or mixed) and the location's schema | `communications/cmd/communications/internal/usecases/webhook/inbound_sms/sms_consent.go:L38-L80` |
+| 6 | Consent is updated through the Core API | `communications/cmd/communications/internal/usecases/webhook/inbound_sms/sms_consent.go:L20-L36` |
+| 7 | The inbound message is stored for the conversation view | `communications/cmd/communications/internal/usecases/webhook/inbound_sms/service.go:L180-L201` |
+
+A reply to the marketing sender changes marketing consent; a reply to the transactional sender changes transactional consent. If the receiving service cannot be matched to the location's configuration, or the location has no schema, the consent update is skipped with a log line and the handler still succeeds (`communications/cmd/communications/internal/usecases/webhook/inbound_sms/sms_consent.go:L38-L67`).
+
+Shared short codes (one corporate group in New Zealand) use a separate route keyed by Twilio sub-account, and resolve the member across that group's locations: `communications/cmd/communications/internal/usecases/webhook/inbound_sms/service.go:L132-L158`.
+
+### 3.2 Older path in the Core API
+
+`/2.2/webhooks/:branchId/twilio` still exists (`api/app/Config/routes/2.2/webhooks.php:L14-L23`). It is authorised by a shared secret in the query string rather than a Twilio signature (`api/app/Glofox/Domain/Webhooks/Http/Requests/TwilioWebhookRequest.php:L22-L25`), recognises the same keywords, and sets SMS consent for every member with that phone number in the branch (`api/app/Glofox/Domain/Webhooks/Http/WebhooksController.php:L79-L115`).
+
+Which path Twilio calls for a given location depends on the inbound URL configured on its Twilio resources. That is runtime configuration; see [17](17-unknowns-and-gaps.md).
+
+### 3.3 Carrier-level opt-out
+
+Twilio can also block messages to numbers that replied STOP, independently of Glofox. No code reads or manages that list. Not found in the analysed repositories.
+
+## 4. WhatsApp keywords
+
+Same keyword lists. The body is trimmed and upper-cased, then every WhatsApp purpose in the location's schema is set (`communications/cmd/communications/internal/usecases/webhook/inbound_whatsapp/service.go:L57-L148`). Details in [06](06-whatsapp-deep-dive.md).
+
+## 5. Opt-out wording on outbound SMS
+
+Before an SMS is sent, a suffix is appended when the location's configuration asks for it: an opt-out sentence for marketing messages, a standard-rates sentence otherwise. The text comes from the Core API dictionary for the location (`communications/cmd/communications/internal/repo/send_sms/repo.go:L71-L89`). Horus does the same on its path (`horus/app/src/messages/services/messageService.ts:L58-L75`).
+
+## 6. The legacy `receive_marketing` flag
+
+Still read at send time in two places:
+
+| Channel | Rule | Evidence |
+|---|---|---|
+| Email | Used only when `consent.email.active` is not set | `communications/cmd/communications/internal/model/member.go:L168-L184` |
+| Push | Either `receive_marketing` or `consent.push.active` being true allows a marketing push | `communications/cmd/communications/internal/usecases/sendpush/service.go:L307-L314` |
+
+For push this means a member who turned off push consent but still has `receive_marketing=true` keeps receiving marketing pushes. Whether such records exist is a data question.
+
+## 7. Where each opt-out ends up
+
+```mermaid
+flowchart LR
+    A["Member app or web portal"] --> EP
+    B["Dashboard staff"] --> EP
+    C["Email link, one-click, mail-to<br/>communications"] --> EP
+    D["Email link<br/>automations"] --> EP
+    E["SMS keyword<br/>communications webhook"] --> EP
+    F["SMS keyword<br/>Core API webhook"] --> SVC
+    G["WhatsApp keyword<br/>communications webhook"] --> EP
+    EP["Core API<br/>PATCH members consent"] --> SVC["Core API consent service"]
+    SVC --> COMMS["communications consent service<br/>purposes, history"]
+    SVC --> USERS[("users.consent")]
+```
+
+Every path funnels into the Core API consent service. That makes the Core API a single point of failure for opt-outs: if it or its call to `communications` fails, an unsubscribe is lost, and several callers do not surface the failure (sections 1 and 2.2).
+
+## Gaps to confirm with the owning team
+
+| Topic | Why it matters |
+|---|---|
+| Is the unsubscribe confirmation flag on for all locations? | With it off, `GET` unsubscribes immediately |
+| Are `automations` unsubscribe links still issued? | `GET` unsubscribes immediately with no confirmation |
+| Is the Core API Twilio webhook still configured anywhere? | It bypasses signature validation |
+| Signature lifetime and scope for unsubscribe links | A leaked link works forever |
+| Is carrier-level STOP handling enabled on the Twilio messaging services? | Decides whether Glofox consent and the carrier block list can disagree |

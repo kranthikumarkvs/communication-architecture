@@ -1,0 +1,170 @@
+# 10 — Tenant configuration
+
+Confidence for this document: CONFIRMED unless a row says otherwise.
+
+## 1. The tenancy model as the code sees it
+
+| Level | Field in code | What it means | Evidence |
+|---|---|---|---|
+| Namespace | `namespace` | A brand or white-label grouping. Decides which mobile app bundle and APNs certificate are used | `communications/cmd/communications/internal/model/location.go:L13-L27` |
+| Corporate group | `corporate_id` | A franchise or multi-location customer. Used for exceptions: own email domain, shared SMS short codes, sender-type allow-list, consent schema rule, WhatsApp allowance scope | `communications/cmd/communications/internal/model/location.go:L17` |
+| Location | `location_id`, called `branch_id` in older code | The unit almost every setting is keyed on. Stored in the `branches` collection | `communications/cmd/communications/internal/model/location.go:L44-L46` |
+| Member | `user_id` | Belongs to a location. Holds contact details, device and consent | [11](11-data-storage-and-models.md) |
+
+"Location", "branch" and "studio" mean the same thing in different parts of the code.
+
+Number of tenants, countries served and customer names are not derivable from source.
+
+## 2. How the tenant is identified and enforced
+
+| Path | How the tenant is known | Enforcement | Evidence |
+|---|---|---|---|
+| Public HTTP API with a body | `location_id` in the JSON body | Must equal the branch in the caller's JWT. Glofox staff tokens bypass the check | `communications/pkg/http/middleware/authorization.go:L145-L195` |
+| Public HTTP API with a path parameter | Location in the URL | Same rule against the URL | `communications/pkg/http/middleware/authorization.go:L110-L143` |
+| Internal HTTP API | Whatever the caller sends | Shared API key only. The caller is fully trusted | `communications/pkg/http/middleware/authorization.go:L202-L223` |
+| Commands on the queue | `location_id` and `user_id` in the command | None in the consumer. The member is then fetched from the Core API with the location header, which rejects a member that does not belong | `communications/cmd/communications/internal/member/client.go:L59-L123` |
+| Provider webhooks | Location ID in the URL or sender reference in the body | Provider signature (see [14](14-security-and-compliance.md)) | `communications/cmd/communications/internal/usecases/webhook/handler.go:L106-L117` |
+| Logs and traces | `glofox.context.branch.id`, `glofox.context.branch.namespace` | — | `communications/pkg/observability/log.go:L11-L28` |
+
+Anyone who can publish to the commands topic can send as any location. Access to that topic is an infrastructure control outside these repositories.
+
+## 3. Per-tenant configuration inventory
+
+### SMS
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| SMS feature on or off | Core DB `branches.features.message.sms.enabled` | Toggled by `communications` when configuration is created; Desk has enable routes | `communications/cmd/communications/internal/model/location.go:L28-L42`, `communications/cmd/communications/internal/location/client_impl.go:L188`, `gopkg/cmd/desk/usecases/sms/http.go:L38-L110` |
+| Twilio sub-account, auth token, messaging service IDs, sender type | Core DB `message_configs` | `communications` internal API, called from Desk | `communications/cmd/communications/internal/usecases/messageconfiguration/handler.go:L54-L61`, `gopkg/cmd/desk/usecases/communications/http.go:L24-L45` |
+| Regulatory bundles, toll-free verification, A2P brand and campaign, alpha sender registration | Desk DB `twilio_bundles` | `communications` provisioning and Twilio callbacks | `communications/cmd/communications/internal/model/twilio_bundles.go:L11-L41` |
+| Country rules (needs phone number, two-way, validations) | Desk DB `sms_country_configurations` | Data; no writer found in these repositories | `communications/cmd/communications/internal/model/sms_country_configs.go:L3-L12` |
+| Credit balance | Core DB `message_credits` | Top-ups through Horus and Desk; debits by `communications` and Horus | `communications/cmd/communications/internal/repo/send_sms/repo.go:L29-L56`, `horus/app/src/messages/domain/messageCreditManager.ts:L13-L35` |
+| Monthly credit subscription | Desk DB `sms_credit_subscriptions` | Desk | `gopkg/cmd/desk/domain/sms_credit_subscription.go:L16-L27` |
+| Opt-out and standard-rates wording | Core API dictionary, per location | Written when configuration is copied; editable through Core API | `communications/cmd/communications/internal/dictionary/client.go:L29-L40` |
+
+### Email
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| From-name | Location name; fixed platform name for system mail | Location profile | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L236-L247` |
+| Reply-to | Location email, or addresses supplied in the command | Location profile or sender | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L274-L303` |
+| Sending domain and SendGrid sub-user | **Source code**, keyed by three corporate IDs | Engineering change and deployment | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L20-L40`, `communications/cmd/communications/internal/usecases/sendmail/handler.go:L185-L210` |
+| Transactional template overrides | Core DB `transactional_messages`, per location | Staff through the messages API | `communications/cmd/communications/internal/model/transactional_message.go:L18-L33` |
+| Unsubscribe confirmation page | Feature flag per location | Flag service | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L69-L87` |
+| Automation email templates | `automations` DB `email_templates` | Staff in the automation editor | [20](20-communication-templates-deep-dive.md) |
+
+### Push
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| App bundles per namespace | Core DB `clients` | Not traced | `communications/cmd/communications/internal/repo/clients/repo.go:L18-L29` |
+| APNs certificate per bundle or namespace | S3 | Desk mobile-apps tooling | `gopkg/cmd/desk/usecases/mobileapps/service.go:L80-L87` |
+| Android uses FCM | Core DB `branches.android_uses_fcm` | Not traced | `communications/cmd/communications/internal/model/location.go:L18` |
+| Member device | Core DB `users.device` | Member app through `push-notifications` and the `users` service | [05](05-push-notifications-deep-dive.md) |
+
+### WhatsApp
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| Enabled for a location | GymSales (external), read through a status call and cached | GymSales onboarding, not visible | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L147-L162` |
+| WhatsApp channel in the consent schema | Communications DB | Schema assignment | `communications/cmd/communications/internal/usecases/consent/location_consent_service.go:L302-L319` |
+| Monthly allowance (location, corporation or default) | Communications DB `message_allowances` | **No writer found** in these repositories | `communications/cmd/communications/internal/repo/message_allowances/repo.go:L29-L39` |
+| Overage mode | Communications DB `message_overage_settings` | Staff through the overage API | `communications/cmd/communications/internal/usecases/whatsapp/overage/apihandler.go:L16-L46` |
+| Templates | GymSales | Not visible | [06](06-whatsapp-deep-dive.md) |
+
+### Consent
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| Schema assigned to a location | Communications DB `location_consent_schemas` | Internal API and command-line jobs | `communications/cmd/communications/internal/usecases/consent/apihandler.go:L51-L71` |
+| Schema definitions and consent wording | Communications DB `consent_schemas` | Data only. The repository is read-only; no authoring API found | `communications/cmd/communications/internal/repo/consent_schemas/repo.go:L26` |
+| Country to schema mapping | Source code | Engineering change | `communications/cmd/communications/internal/usecases/consent/service.go:L132-L139` |
+
+## 4. Tenant-specific logic written into code
+
+These are the places where a customer or region is named in source. Each one is a migration consideration, because a shared platform would need the rule as data.
+
+| Rule | Where | Evidence |
+|---|---|---|
+| Three corporate groups send email from their own domain through their own SendGrid sub-user; one of the three is a placeholder | `communications` | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L20-L40` |
+| Four SendGrid webhook verification keys, three tied to those corporate groups | `communications` | `communications/cmd/communications/init.go:L394-L401` |
+| One corporate group in New Zealand shares a Twilio account and short codes; its Twilio identifiers are constants in source | `communications` | `communications/cmd/communications/internal/repo/configuration/repo.go:L24-L30`, `communications/cmd/communications/internal/repo/configuration/repo.go:L132-L154` |
+| Mixed (A2P) SMS senders are allowed only for two named corporate groups, and only in the United States and Canada | `communications` | `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L160-L163`, `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L293-L308` |
+| Consent schema by country, with a corporate exception for New Zealand | `communications` | `communications/cmd/communications/internal/usecases/consent/service.go:L132-L150` |
+| Two customer namespaces are excluded from standard push when a flag is on, because that customer has its own app | `communications` (`push-notifications`) | `communications/cmd/push-notifications/usecases/notification/custom_app_skip.go:L52-L59` |
+| Country availability for SMS sender types | `gopkg` | `gopkg/pkg/clients/sms/domain/sms-config.go:L36-L60` |
+| Blocked recipient email domains | Environment variable | `communications/cmd/communications/config/config.yaml:L79` |
+
+## 5. Feature flags
+
+Flags are evaluated per location through the internal flag service (Iris).
+
+| Flag key | Effect | Evidence |
+|---|---|---|
+| `is-content-moderation-enabled` | Turns on the moderation call | `communications/pkg/flag/interfaces/flags.go:L8` |
+| `is-comms-background-process-disabled` | Kill switch for the bulk consent job | `communications/pkg/flag/interfaces/flags.go:L9`, `communications/cmd/communications/internal/usecases/consent/user_consent_service.go:L555-L560` |
+| `is-gymsales-whatsapp-check-enabled` | Makes WhatsApp visible in the consent schema only when GymSales reports it enabled | `communications/pkg/flag/interfaces/flags.go:L10` |
+| `is-unread-sms-conversations-enabled` | Unread tracking for SMS conversations | `communications/pkg/flag/interfaces/flags.go:L11` |
+| `is-unread-whatsapp-conversations-enabled` | Unread tracking for WhatsApp conversations | `communications/pkg/flag/interfaces/flags.go:L12` |
+| `are-twilio-notify-services-creation-enabled` | Creates Twilio Notify services during SMS provisioning | `communications/pkg/flag/interfaces/flags.go:L13` |
+| `is-custom-app-push-skip-enabled` | Custom-app exclusion for push | `communications/pkg/flag/interfaces/flags.go:L14` |
+| `is-unsubscribe-confirmation-page-enabled` | Confirmation page on unsubscribe `GET` | `communications/pkg/flag/interfaces/flags.go:L15` |
+
+Flag values per location live in the flag service and were not inspected.
+
+## 6. Environment-level configuration
+
+Service-wide settings for `communications` come from one YAML file overlaid with environment variables (`communications/cmd/communications/config/config.go:L18-L50`). Secrets are referenced by secrets-manager path in the deployment variable files, not stored in the repository.
+
+| Group | Keys | Evidence |
+|---|---|---|
+| HTTP and auth | JWT key, verify flag, leeway; internal API key | `communications/cmd/communications/config/config.yaml:L1-L11` |
+| SendGrid | Host, sub-user API keys, webhook verification keys | `communications/cmd/communications/config/config.yaml:L28-L39` |
+| Core API | Host and API key | `communications/cmd/communications/config/config.yaml:L50-L52` |
+| Caches | Location, WhatsApp status, client bundles | `communications/cmd/communications/config/config.yaml:L58-L67` |
+| AWS | SNS and SQS endpoints, attachment bucket | `communications/cmd/communications/config/config.yaml:L68-L76` |
+| Email rules | Blocked domains; unsubscribe enabled, host, salt, mail-to | `communications/cmd/communications/config/config.yaml:L79-L84` |
+| MongoDB | Three database names | `communications/cmd/communications/config/config.yaml:L85-L96` |
+| BeeFree, Azure OpenAI, Iris, GymSales, Slack, Twilio | Hosts and credentials | `communications/cmd/communications/config/config.yaml:L97-L118` |
+| Runtime switches | Consumers enabled; priority email consumer enabled | `communications/cmd/communications/internal/runtimeflags/flags.go:L8-L30` |
+
+Seven deployment environments have variable files: `development`, `environment`, `feature`, `platform`, `staging`, `starwars`, `terminator` (`communications/.circleci/deployment-config/communications/platform.tfvars:L4-L9` for the production-like one). All are in one AWS region in these files. Whether other regions exist is not visible.
+
+## 7. Onboarding a location for SMS, as far as code shows
+
+```mermaid
+sequenceDiagram
+    participant O as Operator in Desk
+    participant D as gopkg desk
+    participant C as communications internal API
+    participant T as Twilio
+    participant M as MongoDB
+    participant K as Core API
+    participant S as Slack
+    O->>D: enable SMS for studio, choose sender type
+    D->>C: POST configuration sms locations id
+    C->>T: create sub-account
+    C->>T: create messaging services with inbound URL
+    opt United States or Canada
+        C->>T: buy toll-free numbers, create event stream
+    end
+    C->>M: save message_configs and twilio_bundles
+    C->>K: toggle SMS feature, write dictionary words
+    opt a save failed
+        C->>S: alert, sub-account may be closed
+    end
+    T-->>C: later callbacks: verification, registration status
+```
+
+Evidence: `gopkg/cmd/desk/usecases/communications/http.go:L24-L45`, `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L233-L272`, `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L310-L365`, `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L545-L558`.
+
+The registration steps that follow (regulatory bundles, toll-free verification, A2P brand and campaign, alpha sender) are covered in [03](03-sms-deep-dive.md).
+
+## 8. Not found
+
+| Item | Status |
+|---|---|
+| A self-service screen for customers to configure sender IDs or domains | NOT FOUND. Front ends were not provided |
+| Per-tenant rate limits or send quotas for email, SMS or push | NOT FOUND. WhatsApp has a monthly allowance; SMS has a credit balance |
+| Per-tenant data residency or region routing | NOT FOUND |
+| Per-tenant provider choice | NOT FOUND |
