@@ -1,8 +1,6 @@
-# 12 — Reliability and error handling
+# 25 — Reliability and error handling
 
-Confidence for this document: CONFIRMED for behaviour inside the code, and for the queue settings, which were read from the infrastructure definitions on 18 December 2026 (see [24](24-messaging-infrastructure-and-alerting.md)). A definition is not observed runtime state.
-
-**Update, 18 December 2026.** The first version said the attempt limit and the dead-letter queues were unknown. They are known now: two receives per command, then a dead-letter queue. Sections 1, 2, 4, 5 and 7 are corrected accordingly, and section 9 is new.
+Confidence for this document: CONFIRMED for behaviour inside the code, and for the queue settings, which were read from the infrastructure definitions (see [23](23-messaging-infrastructure-and-alerting.md)). A definition is not observed runtime state.
 
 ## 1. The delivery model in one paragraph
 
@@ -23,7 +21,7 @@ Every send is a command published to SNS, copied to an SQS queue and handled by 
 
 The consent queue is different on purpose: one message at a time with a two-hour visibility, because one message is a whole-location bulk job (`communications/cmd/communications/internal/queue/consent_consumer.go:L15-L18`, `communications/cmd/communications/internal/queue/consent_consumer.go:L52-L54`).
 
-**What the redrive policy means in practice.** A command that can never succeed (for example a location whose SMS configuration is incomplete) is tried twice, two minutes apart, and then waits in a dead-letter queue that nothing in this code reads. The same happens to every command that meets a provider outage longer than two minutes. Six of the nine `communications` dead-letter queues have an alarm; the WhatsApp, email-to-address and new-member ones do not. No replay tool for `communications` was found. See [24](24-messaging-infrastructure-and-alerting.md), sections D.1 and H.3.
+**What the redrive policy means in practice.** A command that can never succeed (for example a location whose SMS configuration is incomplete) is tried twice, two minutes apart, and then waits in a dead-letter queue that nothing in this code reads. The same happens to every command that meets a provider outage longer than two minutes. Six of the nine `communications` dead-letter queues have an alarm; the WhatsApp, email-to-address and new-member ones do not. No replay tool for `communications` was found. See [23](23-messaging-infrastructure-and-alerting.md), sections D.1 and H.3.
 
 ## 3. Retries inside a single attempt
 
@@ -91,7 +89,7 @@ Row 9 deserves attention: a permanent Twilio rejection (for example a blocked nu
 |---|---|---|---|
 | 22 | Not eligible, no consent, limit reached | Acknowledged. **Silent** | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L320-L373` |
 | 23 | GymSales returned 4xx | Slot released, acknowledged. **Silent**, including session-window rejections | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L591-L637` |
-| 24 | GymSales returned 5xx or timed out | Slot released, error, retried with a **new** idempotency key; duplicate possible if GymSales did store the first one. GymSales does not read the key at all (see [28](28-gymsales-side-of-whatsapp.md), observation I9) | `communications/cmd/communications/internal/gymsales/client.go:L116-L146` |
+| 24 | GymSales returned 5xx or timed out | Slot released, error, retried with a **new** idempotency key; duplicate possible if GymSales did store the first one. GymSales does not read the key at all (see [19](19-gymsales-side-of-whatsapp.md), observation I9) | `communications/cmd/communications/internal/gymsales/client.go:L116-L146` |
 
 ### Consent
 
@@ -156,7 +154,7 @@ These are observations drawn from the catalogue, not requirements stated anywher
 
 ## 8. What `automations` adds before a command is published
 
-*Added on 17 December 2026.* Everything above describes `communications`. Messages requested by `automations` pass four more controls first. The detail is in [23](23-automations-send-decisions.md).
+Everything above describes `communications`. Messages requested by `automations` pass four more controls first. The detail is in [16](16-automations-send-decisions.md).
 
 | Control | Effect on reliability | Evidence |
 |---|---|---|
@@ -168,16 +166,16 @@ These are observations drawn from the catalogue, not requirements stated anywher
 
 None of this covers the step after publishing. A send command that `communications` handles twice is still sent twice.
 
-## 9. Other senders and publishers read on 18 December 2026
+## 9. Other senders and publishers
 
 Each has its own failure behaviour. The detail is in the document named in the last column.
 
 | Component | Behaviour that matters here | Evidence | Detail |
 |---|---|---|---|
-| `notifier-pusher`, all runtimes | Three receives, then a dead-letter queue with no alarm. A cache of finished tasks per message stops a redelivery from repeating work that already succeeded | `gf-app-infra/modules.tf:L641-L654`, `glofox/packages/notifier-pusher/src/Domain/Handler/AbstractEventHandler.ts:L83-L103` | [26](26-notifier-pusher-and-horus-sms.md) |
-| `notifier-pusher`, Twilio runtime (Horus SMS path) | A failed Twilio call is reported to Horus for a refund and not retried | `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L78-L84` | [26](26-notifier-pusher-and-horus-sms.md) |
-| `users`, registration | Consent sync to `communications` and event publishing are not fatal and not retried. A lost `NEW_MEMBER_ADDED` means no welcome email | `users/cmd/users/internal/aggregation/service.go:L178-L186`, `users/cmd/users/internal/notifications/service.go:L38-L54` | [27](27-users-auth-and-audience-services.md) |
-| `users`, device registration | Out-of-order and repeated events are harmless: the newest registration wins inside the database | `users/cmd/users/internal/device/internal/repository/repository.go:L40-L71` | [27](27-users-auth-and-audience-services.md) |
-| `auth-v2` | A publish failure is returned to the caller; there is no retry in the service | `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L42-L47` | [27](27-users-auth-and-audience-services.md) |
-| `member-aggregate` | An audience query is stopped after 30 seconds and not retried by the query engine | `member-aggregate/.circleci/deployment-config/member-aggregate/platform.tfvars:L51-L53` | [27](27-users-auth-and-audience-services.md) |
-| GymSales, WhatsApp | A provider rejection is final. Other errors are retried three times. Outcomes do not reach Glofox at the analysed commits | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L8`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L143-L167` | [28](28-gymsales-side-of-whatsapp.md) |
+| `notifier-pusher`, all runtimes | Three receives, then a dead-letter queue with no alarm. A cache of finished tasks per message stops a redelivery from repeating work that already succeeded | `gf-app-infra/modules.tf:L641-L654`, `glofox/packages/notifier-pusher/src/Domain/Handler/AbstractEventHandler.ts:L83-L103` | [17](17-notifier-pusher-and-horus-sms.md) |
+| `notifier-pusher`, Twilio runtime (Horus SMS path) | A failed Twilio call is reported to Horus for a refund and not retried | `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L78-L84` | [17](17-notifier-pusher-and-horus-sms.md) |
+| `users`, registration | Consent sync to `communications` and event publishing are not fatal and not retried. A lost `NEW_MEMBER_ADDED` means no welcome email | `users/cmd/users/internal/aggregation/service.go:L178-L186`, `users/cmd/users/internal/notifications/service.go:L38-L54` | [18](18-users-auth-and-audience-services.md) |
+| `users`, device registration | Out-of-order and repeated events are harmless: the newest registration wins inside the database | `users/cmd/users/internal/device/internal/repository/repository.go:L40-L71` | [18](18-users-auth-and-audience-services.md) |
+| `auth-v2` | A publish failure is returned to the caller; there is no retry in the service | `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L42-L47` | [18](18-users-auth-and-audience-services.md) |
+| `member-aggregate` | An audience query is stopped after 30 seconds and not retried by the query engine | `member-aggregate/.circleci/deployment-config/member-aggregate/platform.tfvars:L51-L53` | [18](18-users-auth-and-audience-services.md) |
+| GymSales, WhatsApp | A provider rejection is final. Other errors are retried three times. Outcomes do not reach Glofox at the analysed commits | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L8`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L143-L167` | [19](19-gymsales-side-of-whatsapp.md) |

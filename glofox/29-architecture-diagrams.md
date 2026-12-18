@@ -1,8 +1,6 @@
-# 16 — Architecture diagrams
+# 29 — Architecture diagrams
 
 The five cross-capability diagrams in one place. Every element is backed by evidence in the document named under each diagram. Dashed lines and dashed boxes mark things that are referenced by code but whose own code or configuration was not provided.
-
-**Update of 18 December 2026.** All five diagrams, and the lifecycle in section 6, are redrawn to include what the added repositories showed: `users`, `auth-v2`, `notifier-pusher`, `member-aggregate`, the gateways, the queue definitions and the GymSales side of WhatsApp. Boxes that used to say "not provided" for those services are now solid. Section 8 lists the diagrams that live in the new documents.
 
 Conventions used in all diagrams:
 
@@ -119,11 +117,11 @@ flowchart TB
     NP --> COREDB
 ```
 
-Source: [02](02-overall-architecture.md), [15](15-cross-repository-dependencies.md), [24](24-messaging-infrastructure-and-alerting.md), [25](25-gateway-routing-and-exposure.md), [26](26-notifier-pusher-and-horus-sms.md), [27](27-users-auth-and-audience-services.md), [28](28-gymsales-side-of-whatsapp.md).
+Source: [02](02-overall-architecture.md), [28](28-cross-repository-dependencies.md), [23](23-messaging-infrastructure-and-alerting.md), [24](24-gateway-routing-and-exposure.md), [17](17-notifier-pusher-and-horus-sms.md), [18](18-users-auth-and-audience-services.md), [19](19-gymsales-side-of-whatsapp.md).
 
 How to read it: a send starts on the left of the middle row (an initiator), crosses the bus as a command, and is turned into a provider call by a consumer. Provider feedback comes back in through the `communications` API as webhooks. The API and the consumers are the same binary; they are drawn separately because they are deployed separately.
 
-Three things differ from the first version of this diagram. Client calls pass through gateways before they reach any service, and the route tables decide which implementation answers a path. `notifier-pusher` is a second deliverer: it sends the SMS of the older Horus path and passes events to partners and a mailing-list provider. And Twilio is reached from three places: `communications`, `notifier-pusher`, and GymSales for WhatsApp.
+Three things to note. Client calls pass through gateways before they reach any service, and the route tables decide which implementation answers a path. `notifier-pusher` is a second deliverer: it sends the SMS of the older Horus path and passes events to partners and a mailing-list provider. And Twilio is reached from three places: `communications`, `notifier-pusher`, and GymSales for WhatsApp.
 
 ## 2. Cross-repository dependencies
 
@@ -177,9 +175,9 @@ flowchart LR
     LIB -. "imported by" .-> AUTHV2
 ```
 
-Source: [15](15-cross-repository-dependencies.md).
+Source: [28](28-cross-repository-dependencies.md).
 
-Three kinds of coupling are visible: asynchronous messages, synchronous HTTP, and shared databases. The third is the least visible in code review and the hardest to untangle. The services added on 18 December follow the same three patterns; `users` and `notifier-pusher` also open the Core database directly.
+Three kinds of coupling are visible: asynchronous messages, synchronous HTTP, and shared databases. The third is the least visible in code review and the hardest to untangle. The other services follow the same three patterns; `users` and `notifier-pusher` also open the Core database directly.
 
 ## 3. Channel to provider
 
@@ -230,9 +228,9 @@ flowchart LR
     end
 ```
 
-Source: [09](09-provider-integrations.md), [03](03-sms-deep-dive.md), [04](04-email-deep-dive.md), [05](05-push-notifications-deep-dive.md), [06](06-whatsapp-deep-dive.md).
+Source: [20](20-provider-integrations.md), [03](03-sms-deep-dive.md), [04](04-email-deep-dive.md), [05](05-push-notifications-deep-dive.md), [06](06-whatsapp-deep-dive.md).
 
-There is still one provider per channel: Twilio for SMS on both send paths and, through GymSales, for WhatsApp; SendGrid for email; Firebase and Apple for push. No failover path exists in code. The two SMS paths use different Twilio products, and Twilio has announced an end date for the one the older path uses ([26](26-notifier-pusher-and-horus-sms.md), section D.3, external source).
+There is still one provider per channel: Twilio for SMS on both send paths and, through GymSales, for WhatsApp; SendGrid for email; Firebase and Apple for push. No failover path exists in code. The two SMS paths use different Twilio products, and Twilio has announced an end date for the one the older path uses ([17](17-notifier-pusher-and-horus-sms.md), section D.3, external source).
 
 ## 4. Consent and preference interaction
 
@@ -295,11 +293,11 @@ flowchart TB
     COPY --> R7
 ```
 
-Source: [07](07-consent-management-deep-dive.md), [08](08-communication-preferences.md).
+Source: [07](07-consent-management-deep-dive.md), [14](14-communication-preferences.md).
 
 Two things to take from it. Every opt-out path funnels through the Core API consent service, which then calls `communications`. Reads do not funnel: email and push look only at the Core DB flags, while SMS and WhatsApp use the resolver that merges both stores.
 
-Added on 18 December 2026: a mailing-list provider can change email consent in both directions (W8, W9); registration in the `users` service is the one writer that does not go through the Core API consent service (W10); and audience counts read a third copy whose freshness is unknown (R7). GymSales also sends a consent notice of its own on WhatsApp, which writes to neither store. Detail in [07](07-consent-management-deep-dive.md), sections C.5 and C.6.
+Note: a mailing-list provider can change email consent in both directions (W8, W9); registration in the `users` service is the one writer that does not go through the Core API consent service (W10); and audience counts read a third copy whose freshness is unknown (R7). GymSales also sends a consent notice of its own on WhatsApp, which writes to neither store. Detail in [07](07-consent-management-deep-dive.md), sections C.5 and C.6.
 
 ## 5. Data flow
 
@@ -372,11 +370,11 @@ flowchart LR
     MEMBER -. "pipeline not in the repositories" .-> COPY
 ```
 
-Source: [11](11-data-storage-and-models.md), [14](14-security-and-compliance.md), and for the elements added on 18 December 2026 [24](24-messaging-infrastructure-and-alerting.md), [26](26-notifier-pusher-and-horus-sms.md), [27](27-users-auth-and-audience-services.md), [28](28-gymsales-side-of-whatsapp.md).
+Source: [22](22-data-storage-and-models.md), [27](27-security-and-compliance.md), [23](23-messaging-infrastructure-and-alerting.md), [17](17-notifier-pusher-and-horus-sms.md), [18](18-users-auth-and-audience-services.md), [19](19-gymsales-side-of-whatsapp.md).
 
 ## 6. Supplementary: lifecycle of one command
 
-Not one of the five required diagrams. It is the mental model that makes [12](12-reliability-and-error-handling.md) easier to read.
+Not one of the five required diagrams. It is the mental model that makes [25](25-reliability-and-error-handling.md) easier to read.
 
 ```mermaid
 stateDiagram-v2
@@ -399,14 +397,14 @@ stateDiagram-v2
 
 ## 7. Supplementary: how `automations` decides to request a send
 
-The decisions taken in front of the action executors are drawn in [23](23-automations-send-decisions.md), section B: what starts a send, how the recipient list is built, the recipient limit, the duplicate guard and quiet hours. The diagram was added on 17 December 2026 with the corrections listed in the [README](README.md).
+The decisions taken in front of the action executors are drawn in [16](16-automations-send-decisions.md), section B: what starts a send, how the recipient list is built, the recipient limit, the duplicate guard and quiet hours.
 
-## 8. Diagrams in the documents added on 18 December 2026
+## 8. Diagrams in other documents
 
 | Diagram | Document |
 |---|---|
-| What two receives means for a command; how alarms are routed | [24](24-messaging-infrastructure-and-alerting.md), sections D.1 and H |
-| The path from a client to a service through the two gateway layers | [25](25-gateway-routing-and-exposure.md), section B |
-| How an event travels through `notifier-pusher`; the older Horus SMS path as a sequence | [26](26-notifier-pusher-and-horus-sms.md), sections C and D |
-| Registration in `users`; the priority email path; how an audience becomes a recipient list | [27](27-users-auth-and-audience-services.md), sections B.2, C.1 and D.2 |
-| One outbound WhatsApp message from Glofox to the recipient | [28](28-gymsales-side-of-whatsapp.md), section D |
+| What two receives means for a command; how alarms are routed | [23](23-messaging-infrastructure-and-alerting.md), sections D.1 and H |
+| The path from a client to a service through the two gateway layers | [24](24-gateway-routing-and-exposure.md), section B |
+| How an event travels through `notifier-pusher`; the older Horus SMS path as a sequence | [17](17-notifier-pusher-and-horus-sms.md), sections C and D |
+| Registration in `users`; the priority email path; how an audience becomes a recipient list | [18](18-users-auth-and-audience-services.md), sections B.2, C.1 and D.2 |
+| One outbound WhatsApp message from Glofox to the recipient | [19](19-gymsales-side-of-whatsapp.md), section D |

@@ -1,8 +1,8 @@
-# 11 — Data storage and models
+# 22 — Data storage and models
 
 Confidence for this document: CONFIRMED for names and fields, which come from the code that reads and writes them. No database was inspected, so nothing here describes actual contents, sizes or indexes.
 
-**Update of 18 December 2026.** Stores found in the added repositories are listed in section 1.1, the first infrastructure-level retention rules are in section 5, and the personal data map in section 6 has the new places. The definitions of the MongoDB clusters were not in the infrastructure repositories, so their encryption, backups and indexes are still unknown.
+The definitions of the MongoDB clusters were not in the infrastructure repositories, so their encryption, backups and indexes are unknown.
 
 ## 1. Data stores
 
@@ -18,14 +18,14 @@ Confidence for this document: CONFIRMED for names and fields, which come from th
 | Assets bucket (APNs certificates) | S3 | `push-notifications`, `gopkg` (`desk`) | `communications/cmd/push-notifications/usecases/notification/consumer.go:L171-L178` |
 | In-process caches | BigCache | `communications` (location, WhatsApp status, client bundles) | `communications/cmd/communications/config/config.yaml:L58-L67` |
 
-### 1.1 Stores found on 18 December 2026
+### 1.1 Stores of the other services
 
 | Store | Technology | Used by | What it holds | Evidence |
 |---|---|---|---|---|
 | Reporting database, infrastructure definition | Managed MySQL | `communications-reports` | The `email_report` schema above. Storage encryption on, not publicly reachable; production has a replica and seven days of backups | `gf-app-infra/modules.tf:L2017-L2073`, `gf-app-infra/configs/platform.tfvars:L132-L140` |
 | Attachment bucket, infrastructure definition | S3 | `communications` | Email attachments. Every object expires after seven days | `gf-app-infra/modules.tf:L2710-L2718`, `gf-app-infra/modules/s3/main.tf:L41-L51` |
 | Queues and dead-letter queues | SQS | Every consumer | Whole commands and events, including recipients and message content, until consumed. By default an unconsumed message is deleted after one day; a dead-letter queue keeps messages 14 days. No encryption attribute is set in the queue definition | `gf-app-infra/modules/sqs/main.tf:L4-L28`, `gf-app-infra/modules/sqs/variables.tf:L47-L63` |
-| Topic archive | A delivery stream to an HTTP endpoint, failed records to a bucket | Infrastructure, production | A copy of every message on 45 topics, the `communications` commands topic among them. PARTIALLY VERIFIED: the subscription is made inside a shared module that was not read | [24](24-messaging-infrastructure-and-alerting.md), section F |
+| Topic archive | A delivery stream to an HTTP endpoint, failed records to a bucket | Infrastructure, production | A copy of every message on 45 topics, the `communications` commands topic among them. PARTIALLY VERIFIED: the subscription is made inside a shared module that was not read | [23](23-messaging-infrastructure-and-alerting.md), section F |
 | Member copy behind audiences | A MySQL database queried through an analytics query engine | `member-aggregate`, read only | Tables `members`, `branches`, `user_consents`: name, phone, email, device identifier, marketing consent flags. How it is filled is not in the analysed repositories | `member-aggregate/cmd/member-aggregate/repository/trino_query_builder.go:L167-L230`, `member-aggregate/cmd/member-aggregate/config/trino.go:L3-L17` |
 | Audiences | MongoDB collection `audiences` | `audiences` service | Saved filter sets per location, and shared defaults | `member-aggregate/cmd/audiences/domain/audience_response.go:L3-L18`, `member-aggregate/cmd/audiences/repository/audiences_repository.go:L56-L64` |
 | Task cache | Redis | `notifier-pusher` | Which tasks already ran for a queue message. Expires after 30 days | `glofox/packages/notifier-pusher/src/Infra/Redis/RedisTaskCache.ts:L21-L28` |
@@ -33,9 +33,9 @@ Confidence for this document: CONFIRMED for names and fields, which come from th
 | Password-reset token | Core DB, on the member record | `users` | The token and its expiry. The stored token is read back and sent again until it expires | `users/cmd/users/internal/passwordreset/service.go:L56-L75` |
 | WhatsApp messages | A table in GymSales, another product | GymSales | Sender, recipient, text, status, read flag, provider identifier, the Glofox location reference | `gymsales/db/schema.rb:L984-L1006` |
 
-### 1.2 Stores found in the second pass of 18 December 2026
+### 1.2 Stores behind forms, agreements, calls and tasks
 
-Found while checking in-app, chat, voice, video and form-related communication. None of them is a message store; each holds data that a member typed into a form or that describes contact with a member. Flows are in [29](29-in-app-deep-dive.md), [30](30-chat-deep-dive.md), [31](31-voice-deep-dive.md) and [33](33-forms-deep-dive.md).
+Found while checking in-app, chat, voice, video and form-related communication. None of them is a message store; each holds data that a member typed into a form or that describes contact with a member. Flows are in [09](09-in-app-deep-dive.md), [10](10-chat-deep-dive.md), [11](11-voice-deep-dive.md) and [13](13-forms-deep-dive.md).
 
 | Store | Technology | Used by | What it holds | Evidence |
 |---|---|---|---|---|
@@ -103,9 +103,9 @@ No retention rule was found for any of these in the code read. The free-text ans
 
 ### Automations database
 
-Workflows, triggers, campaigns, their execution and history collections, `email_templates` and `configuration`. The list comes from `@Document` annotations and was not analysed field by field. See [20](20-communication-templates-deep-dive.md) for templates.
+Workflows, triggers, campaigns, their execution and history collections, `email_templates` and `configuration`. The list comes from `@Document` annotations and was not analysed field by field. See [08](08-communication-templates-deep-dive.md) for templates.
 
-Four of these collections decide whether a message is requested again, or later. `trigger_target_executions`, `event_trigger_target_executions` and `campaign_message_target_executions` record who was already messaged. `event_actions` holds delayed event-trigger actions and those held for quiet hours. See [23](23-automations-send-decisions.md), sections D and H.
+Four of these collections decide whether a message is requested again, or later. `trigger_target_executions`, `event_trigger_target_executions` and `campaign_message_target_executions` record who was already messaged. `event_actions` holds delayed event-trigger actions and those held for quiet hours. See [16](16-automations-send-decisions.md), sections D and H.
 
 ### MySQL `email_report`
 
@@ -200,7 +200,7 @@ erDiagram
 | SMS | `message_transactions` (every attempt, with phone and body) | `message_reports` (raw callback); latest-message upsert on delivered | `sms_inbound_messages` |
 | Email | `email_messages` for four staff source types only; member interaction for all | MySQL events for campaign origin only | Not stored |
 | Push | `logs` (per platform) and feed record | Provider feedback inside the log document | Not applicable |
-| WhatsApp | Not stored in Glofox. Usage counter and member interaction only. GymSales stores the text ([28](28-gymsales-side-of-whatsapp.md), section G) | Not stored in Glofox. GymSales records it | Not stored in Glofox; consent change only. GymSales stores the text |
+| WhatsApp | Not stored in Glofox. Usage counter and member interaction only. GymSales stores the text ([19](19-gymsales-side-of-whatsapp.md), section G) | Not stored in Glofox. GymSales records it | Not stored in Glofox; consent change only. GymSales stores the text |
 
 A member "interaction" is written to the Core API for sends on every channel (`communications/cmd/communications/internal/interaction/client.go:L18`). It is the only cross-channel history, and it lives in the monolith.
 
@@ -211,31 +211,31 @@ A member "interaction" is written to the Core API for sends on every channel (`c
 | Push feed (`push_notifications`) | 14-day TTL, stated in comments. The index is not created in this repository | `communications/cmd/push-notifications/interfaces/push_notifications_repository.go:L44-L46` |
 | Email attachments in S3 | Deleted after a successful send | `communications/cmd/communications/internal/usecases/sendmail/handler.go:L131` |
 | SMS configuration | Deleted when a location's SMS is removed; Twilio sub-account closed | `communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L560-L581` |
-| Email attachment bucket (18 Dec) | Every object expires after seven days. An infrastructure rule, not application code | `gf-app-infra/modules.tf:L2710-L2718` |
-| Queue messages (18 Dec) | By default deleted after one day if nothing consumes them; 14 days in a dead-letter queue | `gf-app-infra/modules/sqs/main.tf:L4-L28`, `gf-app-infra/modules/sqs/variables.tf:L47-L63` |
-| Reporting database backups (18 Dec) | Seven days in production | `gf-app-infra/configs/platform.tfvars:L132-L140` |
-| `notifier-pusher` task cache (18 Dec) | 30 days | `glofox/packages/notifier-pusher/src/Infra/Redis/RedisTaskCache.ts:L21-L28` |
-| Password-reset token (18 Dec) | 60 minutes, extended by each new request | `users/.circleci/deployment-config/users/platform.tfvars:L79-L82`, `users/cmd/users/internal/passwordreset/service.go:L56-L75` |
-| WhatsApp messages in GymSales (18 Dec) | No clean-up job found by keyword search | [28](28-gymsales-side-of-whatsapp.md), section G |
-| Topic archive (18 Dec) | Retention at the destination is not in the analysed repositories | [24](24-messaging-infrastructure-and-alerting.md), section F |
-| Everything else | No retention, archiving or purge code found | NOT FOUND in the analysed repositories. The MongoDB clusters are not defined in the infrastructure repositories read on 18 December, so index-based expiry and backups for them could not be checked |
+| Email attachment bucket | Every object expires after seven days. An infrastructure rule, not application code | `gf-app-infra/modules.tf:L2710-L2718` |
+| Queue messages | By default deleted after one day if nothing consumes them; 14 days in a dead-letter queue | `gf-app-infra/modules/sqs/main.tf:L4-L28`, `gf-app-infra/modules/sqs/variables.tf:L47-L63` |
+| Reporting database backups | Seven days in production | `gf-app-infra/configs/platform.tfvars:L132-L140` |
+| `notifier-pusher` task cache | 30 days | `glofox/packages/notifier-pusher/src/Infra/Redis/RedisTaskCache.ts:L21-L28` |
+| Password-reset token | 60 minutes, extended by each new request | `users/.circleci/deployment-config/users/platform.tfvars:L79-L82`, `users/cmd/users/internal/passwordreset/service.go:L56-L75` |
+| WhatsApp messages in GymSales | No clean-up job found by keyword search | [19](19-gymsales-side-of-whatsapp.md), section G |
+| Topic archive | Retention at the destination is not in the analysed repositories | [23](23-messaging-infrastructure-and-alerting.md), section F |
+| Everything else | No retention, archiving or purge code found | NOT FOUND in the analysed repositories. The MongoDB clusters are not defined in the infrastructure repositories, so index-based expiry and backups for them could not be checked |
 
-**Member erasure.** No handler was found in `communications`, `communications-reports`, `push-notifications` or Horus that deletes or anonymises a member's communication records when the member is erased. The bulk consent job skips members whose email marks them as anonymised (`communications/cmd/communications/internal/usecases/consent/user_consent_service.go:L594-L610`), which shows anonymisation happens in the Core API; whether it reaches these stores is unknown. A keyword search of the services added on 18 December (`users`, `auth-v2`, `member-aggregate`, `notifier-pusher`) for anonymisation or erasure found only a scrubber for a request header in a log. The copies outside Glofox's own stores are the member copy behind audiences, the mailing list at the provider, the member records sent to GymSales and to partners, and the topic archive. No erasure path for them was found: `notifier-pusher` has no handler for a member-deleted or anonymised event, and the only delete it sends to the mailing-list provider removes a webhook (keyword search of its handlers and mailing-list clients).
+**Member erasure.** No handler was found in `communications`, `communications-reports`, `push-notifications` or Horus that deletes or anonymises a member's communication records when the member is erased. The bulk consent job skips members whose email marks them as anonymised (`communications/cmd/communications/internal/usecases/consent/user_consent_service.go:L594-L610`), which shows anonymisation happens in the Core API; whether it reaches these stores is unknown. A keyword search of `users`, `auth-v2`, `member-aggregate` and `notifier-pusher` for anonymisation or erasure found only a scrubber for a request header in a log. The copies outside Glofox's own stores are the member copy behind audiences, the mailing list at the provider, the member records sent to GymSales and to partners, and the topic archive. No erasure path for them was found: `notifier-pusher` has no handler for a member-deleted or anonymised event, and the only delete it sends to the mailing-list provider removes a webhook (keyword search of its handlers and mailing-list clients).
 
 ## 6. Personal data map
 
 | Data | Where it is stored by communication code |
 |---|---|
-| Phone number | `message_transactions.users[].phone`, `sms_inbound_messages.from`, MySQL `pii_data`. Added 18 December: `users.metadata.twilio.phone_number` written by `users`; the member copy behind audiences; the GymSales WhatsApp table |
-| Email address | MySQL `pii_data`; SendGrid event payloads. Added 18 December: the member copy behind audiences; the list at the mailing-list provider for locations that connected one |
-| Message content | `message_transactions.body`, `email_messages.content`, `sms_inbound_messages.message`, `sms_latest_messages.message`, `push_notifications.message`, pusher `logs.message`. Added 18 December: queue and dead-letter messages, the topic archive in production, the GymSales WhatsApp table |
-| Sign-in codes and password-reset links (18 Dec) | Inside email commands on the commands topic, and therefore in the queues, dead-letter queues and the archive for as long as those keep a message. The reset token is also on the member record |
-| Whole member records (18 Dec) | Sent by `notifier-pusher` to GymSales and to subscribed partners; what those systems keep is outside the analysed repositories, apart from the GymSales WhatsApp table |
+| Phone number | `message_transactions.users[].phone`, `sms_inbound_messages.from`, MySQL `pii_data`; `users.metadata.twilio.phone_number` written by `users`; the member copy behind audiences; the GymSales WhatsApp table |
+| Email address | MySQL `pii_data`; SendGrid event payloads; the member copy behind audiences; the list at the mailing-list provider for locations that connected one |
+| Message content | `message_transactions.body`, `email_messages.content`, `sms_inbound_messages.message`, `sms_latest_messages.message`, `push_notifications.message`, pusher `logs.message`; queue and dead-letter messages, the topic archive in production, the GymSales WhatsApp table |
+| Sign-in codes and password-reset links | Inside email commands on the commands topic, and therefore in the queues, dead-letter queues and the archive for as long as those keep a message. The reset token is also on the member record |
+| Whole member records | Sent by `notifier-pusher` to GymSales and to subscribed partners; what those systems keep is outside the analysed repositories, apart from the GymSales WhatsApp table |
 | Device push tokens | Pusher `logs.devices[]`; `users.device` |
 | IP address | `user_consents_history.ip[]`, MySQL `pii_data` |
 | Provider secret | `message_configs.*.auth_token` |
-| Free text typed by a member (second pass, 18 Dec) | Answers to a location's registration questions on the member record; the reason in a cancellation request, which travels in a command and in the email it produces. See [33](33-forms-deep-dive.md), sections B.3 and B.6 |
-| Member name and email at a document provider (second pass, 18 Dec) | Sent when an agreement is created; what the provider keeps is outside the analysed repositories |
-| Staff contact details (second pass, 18 Dec) | Copied to two support tools for studio staff |
+| Free text typed by a member | Answers to a location's registration questions on the member record; the reason in a cancellation request, which travels in a command and in the email it produces. See [13](13-forms-deep-dive.md), sections B.3 and B.6 |
+| Member name and email at a document provider | Sent when an agreement is created; what the provider keeps is outside the analysed repositories |
+| Staff contact details | Copied to two support tools for studio staff |
 
-Personal data in logs and traces is listed in [14](14-security-and-compliance.md).
+Personal data in logs and traces is listed in [27](27-security-and-compliance.md).

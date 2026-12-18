@@ -1,15 +1,15 @@
-# 25 — Gateway routing and exposure
+# 24 — Gateway routing and exposure
 
-*Added on 18 December 2026 from three repositories that were not part of the first analysis: `gf-routing-infra` (route tables), `gf-v3-infra` (the public HTTP gateway) and `gf-app-infra` (the front door).*
+*Read from three infrastructure repositories: `gf-routing-infra` (route tables), `gf-v3-infra` (the public HTTP gateway) and `gf-app-infra` (the front door).*
 
 Confidence for this document: CONFIRMED for what the Terraform files define. Nothing was called or probed; this is a reading of definitions, not a test of what is reachable. Evidence type is "Infrastructure definition" throughout.
 
 ## A. What this document settles
 
-Gap §7 in [17](17-unknowns-and-gaps.md) asked which service receives a path that two services implement, and what is reachable from the internet. The route tables answer most of it.
+Gap §7 in [30](30-unknowns-and-gaps.md) asked which service receives a path that two services implement, and what is reachable from the internet. The route tables answer most of it.
 
 1. **There are two gateway layers behind one front door.** A public HTTP gateway forwards whole path prefixes to newer services. Three routing gateways forward the older API paths one by one.
-2. **Neither layer signs a user in.** The public HTTP gateway has no authorizer. The routing gateways only check that the request came through the front door. Every authentication rule described in [14](14-security-and-compliance.md) is enforced by the services themselves.
+2. **Neither layer signs a user in.** The public HTTP gateway has no authorizer. The routing gateways only check that the request came through the front door. Every authentication rule described in [27](27-security-and-compliance.md) is enforced by the services themselves.
 3. **`communications` is public under `/communications/v1/` and `/communications/v2/`.** Its internal prefix has no route in either layer.
 4. **In production, message-template, consent, register and group-push paths still go to the Core API**, not to the newer implementations. Announcements go to `communications`.
 5. **Horus message routes are routed in production**, including the route that reports a failed message.
@@ -52,9 +52,9 @@ Defined in `gf-v3-infra`. Each service gets a fixed prefix, six HTTP methods and
 | `/member-aggregate-api/{proxy+}` | `member-aggregate` | `gf-v3-infra/modules/http-api-gateway/main.tf:L506-L531` |
 | `/auth-v2-api/{proxy+}` | `auth-v2` | `gf-v3-infra/modules/http-api-gateway/main.tf:L709-L734` |
 | `/v3.0/members/{user_id}/push-notifications`, `/v3.0/push-notifications/{proxy+}` | `push-notifications` | `gf-v3-infra/modules/http-api-gateway/main.tf:L972-L1013` |
-| `/task-management-api/v1/{proxy+}` (second pass, 18 Dec) | Task management. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L640-L653` |
-| `/signup-api/v3/{proxy+}` (second pass, 18 Dec) | A sign-up service. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L205-L218` |
-| `/external-crm-integrations/{proxy+}`, `/integrators-api/{proxy+}` (second pass, 18 Dec) | An external CRM integration service and an integrators API. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L682-L707`, `gf-v3-infra/modules/http-api-gateway/main.tf:L862-L867` |
+| `/task-management-api/v1/{proxy+}` | Task management. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L640-L653` |
+| `/signup-api/v3/{proxy+}` | A sign-up service. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L205-L218` |
+| `/external-crm-integrations/{proxy+}`, `/integrators-api/{proxy+}` | An external CRM integration service and an integrators API. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L682-L707`, `gf-v3-infra/modules/http-api-gateway/main.tf:L862-L867` |
 
 | Property | Value | Evidence |
 |---|---|---|
@@ -64,7 +64,7 @@ Defined in `gf-v3-infra`. Each service gets a fixed prefix, six HTTP methods and
 | Own host name | A public custom domain with its own DNS record | `gf-v3-infra/modules/http-api-gateway/main.tf:L48-L70` |
 | Cross-origin rules | Any header and method, credentials allowed, for a list of the product's own origins | `gf-v3-infra/modules/http-api-gateway/main.tf:L21-L46` |
 
-**What this means for `communications`.** Every route registered under `/communications/v1/` or `/communications/v2/` is reachable from the internet and protected only by the service's own middleware. That covers the staff APIs (token), the provider webhooks (signature) and the unsubscribe pages (signed link); the mechanism for each is listed in [14](14-security-and-compliance.md).
+**What this means for `communications`.** Every route registered under `/communications/v1/` or `/communications/v2/` is reachable from the internet and protected only by the service's own middleware. That covers the staff APIs (token), the provider webhooks (signature) and the unsubscribe pages (signed link); the mechanism for each is listed in [27](27-security-and-compliance.md).
 
 **What is not routed.** No route in `gf-v3-infra` or `gf-routing-infra` contains `communications-internal`, `internal-auth-v2-api`, `internal-member-aggregate-api`, `internal-audiences-api` or `status_range` (keyword search across both repositories; the only routes with "internal" in the path belong to bookings and subscriptions). By these definitions the internal prefixes, and the unauthenticated status route on `push-notifications` that gap §7 asked about, are reachable only from inside the private network.
 
@@ -101,13 +101,13 @@ From `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars`. "Core API" is 
 | `/2.0/register` | Core API | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L500-L503` |
 | Horus: message reports, messages, message templates, message bundles, message credits, automated messages, `/v1/messages/failure`, and catch-alls for `/v1/` and `/v2/` | `horus` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L345-L439` |
 | `/v3.0/partner-authorizations` and `/exchange` | `auth-v2` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1406-L1413` |
-| The member's notification list: `/branch/{branch}/user/{user}/notifications/` and below, `/2.0/branches/{branch}/users/{user}/notifications` (second pass, 18 Dec) | Core API | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473` |
-| `/2.0/waivers`, `/2.2/electronic-agreements/` and below, the agreement paths of a member, `/2.3/branches/{branch}/agreements-template/` and below (second pass, 18 Dec) | Core API. The second of these includes the public redirect that a signature email links to | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L775-L798` |
-| `/agreements/` and below, `/v3.0/document-templates` and below (second pass, 18 Dec) | A backend named `agreements` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L295-L300`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1433-L1438` |
-| Leads and interactions, versions 2.1 and 2.3 (second pass, 18 Dec) | Core API, except a location's marketing sources, which go to a backend named `tags` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L811-L833`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1075-L1081` |
-| A GoHighLevel sign-in callback, a webhook path and three settings paths under `/v3.0/integrations/ghl` (second pass, 18 Dec) | A backend named `integrations-ghl`. Not provided | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1355-L1374` |
+| The member's notification list: `/branch/{branch}/user/{user}/notifications/` and below, `/2.0/branches/{branch}/users/{user}/notifications` | Core API | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473` |
+| `/2.0/waivers`, `/2.2/electronic-agreements/` and below, the agreement paths of a member, `/2.3/branches/{branch}/agreements-template/` and below | Core API. The second of these includes the public redirect that a signature email links to | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L775-L798` |
+| `/agreements/` and below, `/v3.0/document-templates` and below | A backend named `agreements` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L295-L300`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1433-L1438` |
+| Leads and interactions, versions 2.1 and 2.3 | Core API, except a location's marketing sources, which go to a backend named `tags` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L811-L833`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1075-L1081` |
+| A GoHighLevel sign-in callback, a webhook path and three settings paths under `/v3.0/integrations/ghl` | A backend named `integrations-ghl`. Not provided | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1355-L1374` |
 
-Production has 329 route patterns and the other table has 364 (counted by script). The rows marked "second pass" were added after a check of in-app, chat, voice, video and form-related communication; the flows are in [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md).
+Production has 329 route patterns and the other table has 364 (counted by script). The rows for in-app, chat, voice, video and form-related communication have their flows in [09](09-in-app-deep-dive.md) to [13](13-forms-deep-dive.md).
 
 ### D.3 Where the test table differs
 
@@ -126,7 +126,7 @@ Production has 329 route patterns and the other table has 364 (counted by script
 |---|---|---|
 | Message-template routes exist in the Core API and in `communications`. Which gets production traffic? | The Core API. The only paths routed to `communications` by the routing gateways are announcements | CONFIRMED for routing; traffic volumes are not in code |
 | Group push exists in the Core API and in `push-notifications`. Which gets production traffic? | The Core API in production. The newer service has the route only in the other environments | CONFIRMED for routing |
-| Are the Horus SMS endpoints still routed? | Yes, all of them, in production | CONFIRMED for routing. See [26](26-notifier-pusher-and-horus-sms.md) for what happens behind them |
+| Are the Horus SMS endpoints still routed? | Yes, all of them, in production | CONFIRMED for routing. See [17](17-notifier-pusher-and-horus-sms.md) for what happens behind them |
 | Is the unauthenticated status route on `push-notifications` exposed? | No route for it in either layer | CONFIRMED for these two repositories |
 | Which endpoint does the dashboard call for a manual SMS? | Not answerable here. Both the Horus route and `/communications/v1/sms/send` are routed. The front-end code is still not available | NOT FOUND |
 
@@ -137,7 +137,7 @@ Facts with their evidence. No request was sent to check any of them.
 | # | Observation | Evidence |
 |---|---|---|
 | F1 | The public HTTP gateway has no authorizer and its own public host name, and the front door adds no origin header for it. By definition a caller can reach `/communications/…` on that host without passing the front door or its web ACL | `gf-v3-infra/modules/http-api-gateway/main.tf:L48-L70`, `gf-app-infra/modules/frontend-s3/main.tf:L184-L196` |
-| F2 | Throttling is one default per gateway stage. Nothing at the gateway limits one tenant or one route, so [14](14-security-and-compliance.md)'s note that no rate limiting was found in the services is not compensated here | `gf-v3-infra/modules/http-api-gateway/main.tf:L77-L80`, `gf-routing-infra/modules/http-apigw/main.tf:L81-L84` |
+| F2 | Throttling is one default per gateway stage. Nothing at the gateway limits one tenant or one route, so [27](27-security-and-compliance.md)'s note that no rate limiting was found in the services is not compensated here | `gf-v3-infra/modules/http-api-gateway/main.tf:L77-L80`, `gf-routing-infra/modules/http-apigw/main.tf:L81-L84` |
 | F3 | The Horus route that marks a message as failed and refunds its credits is published on the routing gateway. It is protected by an API key inside Horus | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L406-L409`, `horus/app/src/messages/routes/apiKeyAuthenticated/v1/messages.ts:L13-L21` |
 | F4 | `member-aggregate`, which returns names, phone numbers and email addresses of a location's members, has a public prefix. Its public routes are wrapped in a location check and a permission check for the audiences resource, with administrator roles as the fallback | `gf-v3-infra/modules/http-api-gateway/main.tf:L506-L531`, `member-aggregate/cmd/member-aggregate/api/users.go:L64-L96` |
 | F5 | The origin authorizer writes the last four characters of integrator tokens to its log | `gf-routing-infra/modules/http-apigw-authorizer/lambda/origin-authorizer/index.js:L24-L25` |

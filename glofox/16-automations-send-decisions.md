@@ -1,10 +1,8 @@
-# 23 — Automations: how sends are decided
+# 16 — Automations: how sends are decided
 
-Confidence for this document: CONFIRMED for the code paths cited. It was added on 17 December 2026 as a correction, after a comparison with a separate code-evidence map showed that the first version of this package had stopped at the messaging boundary of `automations` and had missed rules that decide *whether* and *when* a message is requested. See the corrections list in [README.md](README.md).
+Confidence for this document: CONFIRMED for the code paths cited. It covers the rules in `automations` that decide *whether* and *when* a message is requested, in front of the messaging boundary.
 
 What this document covers: the part of `automations` that sits in front of the action executors described in the channel deep dives. What it does not cover is listed in section K.
-
-**Update of 18 December 2026.** Two things this document had to leave open are now answered from added repositories. The `member-aggregate` service behind every audience has been read (section F, and [27](27-users-auth-and-audience-services.md), section D). The deployed queue definitions have been read (section I, and [24](24-messaging-infrastructure-and-alerting.md), section E.1). Nothing in `automations` itself was re-read.
 
 ## A. Summary
 
@@ -54,8 +52,6 @@ flowchart TD
 
 ### B.1 Actions that are not a message chosen by staff
 
-*Added in the second pass of 18 December 2026. The first version of this document listed the task action as not read.*
-
 An action has one of three types: message, task, or instant message (`automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L7-L12`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/ActionExecutorFactory.java:L37-L48`). Everything else in this document is about the first type.
 
 | Type | What it does | Reaches a member? | Evidence |
@@ -63,7 +59,7 @@ An action has one of three types: message, task, or instant message (`automation
 | Task | Posts a task for staff to a task-management service: who it is about, a name, a type (Email, Call, SMS, To-Do or Sales-Meeting), notes, and a due time at the end of the day in the location's time zone. The type is a label; a task of type SMS sends no SMS | No. It reaches staff, through a service whose code was not provided | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/task/TaskActionExecutor.java:L75-L100`, `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiTaskManagementClient.java:L50-L72`, `automations/triggers/src/main/java/com/glofox/automations/triggers/domain/entities/configurations/actions/TaskType.java:L8-L16` |
 | Instant message | Sends a fixed email at once when a member asks to cancel a membership or an add-on. The email goes to the member with the location in copy, is marked as not marketing, and comes from a template file in this repository | Yes, by email | `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/RouteInstantActionEventCommandHandler.java:L109-L134`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/instant_actions/EmailInstantActionExecutor.java:L45-L50`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/InstantActionTemplateLoader.java:L41-L52` |
 
-A task step is handled by the same command handler as a message step. The duplicate guard of section H runs before the executor is chosen, so a target already handled by the trigger gets no second task, and the execution is recorded afterwards with the task identifier (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L60-L71`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L96-L99`). No interaction is written on the member's timeline for a task (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L152-L155`). The consent check does not apply, because nothing is sent. Details, the default templates that contain tasks, and what is unknown about both types: [29](29-in-app-deep-dive.md), section B.4, and [33](33-forms-deep-dive.md), section B.6.
+A task step is handled by the same command handler as a message step. The duplicate guard of section H runs before the executor is chosen, so a target already handled by the trigger gets no second task, and the execution is recorded afterwards with the task identifier (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L60-L71`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L96-L99`). No interaction is written on the member's timeline for a task (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L152-L155`). The consent check does not apply, because nothing is sent. Details, the default templates that contain tasks, and what is unknown about both types: [09](09-in-app-deep-dive.md), section B.4, and [13](13-forms-deep-dive.md), section B.6.
 
 ## C. Scheduled workflow triggers
 
@@ -107,7 +103,7 @@ For each event, the evaluator loads the enabled event triggers of that location 
 
 The name is easy to misread: `skip_quiet_hours: true` means "do not send during quiet hours".
 
-**What quiet hours do not cover.** Scheduled workflow triggers, delayed event triggers, campaigns, staff sends, transactional mail and everything that reaches `communications` by another route. A keyword search for quiet-hours wording across all five repositories finds it in `automations` only. The search was repeated on 18 December in `users`, `auth-v2`, `member-aggregate`, `notifier-pusher` and the login package of `glofox`, with no hits. The rule is channel-independent: it holds the trigger, whichever channel the action uses.
+**What quiet hours do not cover.** Scheduled workflow triggers, delayed event triggers, campaigns, staff sends, transactional mail and everything that reaches `communications` by another route. A keyword search for quiet-hours wording across `communications`, `automations`, the Core API, `horus` and `gopkg` finds it in `automations` only. The search was repeated in `users`, `auth-v2`, `member-aggregate`, `notifier-pusher` and the login package of `glofox`, with no hits. The rule is channel-independent: it holds the trigger, whichever channel the action uses.
 
 Held and delayed actions are picked up by a scheduler that runs every minute, selects unprocessed actions whose execution time has passed and republishes them (`automations/interfaces/scheduler/src/main/java/com/glofox/automations/interfaces/scheduler/actions/EventActionsExecutionScheduler.java:L33-L54`, `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/event_triggers/jpa/JpaEventActionRepository.java:L10`, `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/initiate/InitiateActionCommandHandler.java:L31-L48`). They then follow the instant path: `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/RouteInstantActionEventCommandHandler.java:L161-L187`.
 
@@ -134,7 +130,7 @@ No size limit is applied to a campaign audience in the code read; the limit in s
 | Paging | 500 per page, repeated until the reported total is reached. The whole audience is held in memory | `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiMemberAggregateClient.java:L194-L207` |
 | Campaign audiences | Resolved by audience ID only | `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/targets/CampaignTargetConnector.java:L21-L24`, `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/targets/memberships/MemberAggregateRepository.java:L23-L31` |
 
-**What `member-aggregate` does with the request (read on 18 December 2026).**
+**What `member-aggregate` does with the request.**
 
 | Aspect | Finding | Evidence |
 |---|---|---|
@@ -147,7 +143,7 @@ No size limit is applied to a campaign audience in the code read; the limit in s
 
 Three consequences for a campaign. The audience does not filter on consent; consent is applied later, by the pre-check in `automations` and again in `communications`. The list comes from a copy whose age is unknown, so a member who just joined may be missing and a member who just became inactive may still be listed. And because each page is a separate query against data that can change, a long audience read while the copy is being updated is not guaranteed to be one consistent snapshot. The last point is read from the paging code and was not tested.
 
-How the copy is filled is not in the analysed repositories. See [17](17-unknowns-and-gaps.md), gaps §19 and §20.
+How the copy is filled is not in the analysed repositories. See [30](30-unknowns-and-gaps.md), gaps §19 and §20.
 
 ## G. Size limit on workflow triggers
 
@@ -187,19 +183,19 @@ The records live in three collections: `trigger_target_executions`, `event_trigg
 - They are a check followed by an action, not a lock. Two deliveries of the same action handled at the same moment can both pass.
 - The record is written only when the executor reports that it executed. If writing the record fails, the error is logged and swallowed, with the comment that the message was already sent; a later delivery would then find no record: `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L95-L105`.
 - They work per trigger or per campaign message. Nothing limits how many different triggers or campaigns may message one person in a day.
-- They stop `automations` from requesting a message twice. They do not stop `communications` from sending one command twice after a queue redelivery ([12](12-reliability-and-error-handling.md)).
+- They stop `automations` from requesting a message twice. They do not stop `communications` from sending one command twice after a queue redelivery ([25](25-reliability-and-error-handling.md)).
 
 ## I. Failures, retries and dead-letter handling
 
 | Aspect | Finding | Evidence |
 |---|---|---|
 | Failure in a listener | Logged, then rethrown so that the queue delivers the message again | `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/BaseEventListener.java:L143-L152` |
-| Dead-letter queue | A local-development script creates a dead-letter queue for the triggers queue and states that its name and its limit of two receives mirror the deployed set-up. The deployed definition was read on 18 December and confirms it: every `automations` queue allows two receives and has a dead-letter queue | `automations/docker/localstack/automations.sh:L9-L33`, `gf-app-infra/modules.tf:L1518-L1649`, `gf-app-infra/modules/sqs/variables.tf:L47-L63` |
-| Visibility timeout (18 Dec) | Set per queue in the infrastructure: 120 seconds for actions, campaign actions, instant actions and event triggers; 300 seconds for triggers and three others; 600 seconds for campaign messages. This is how long a failed event stays hidden before its second delivery, unless the listener changes it, which was not checked | [24](24-messaging-infrastructure-and-alerting.md), section E.1 |
-| Alarms (18 Dec) | All ten queues and their dead-letter queues have alarms in production, reported to an automations channel. The switch for them is off by default and not set for staging | `gf-cloudwatch-alarms/modules.tf:L1458-L1827`, `gf-cloudwatch-alarms/variables.tf:L109-L113` |
+| Dead-letter queue | A local-development script creates a dead-letter queue for the triggers queue and states that its name and its limit of two receives mirror the deployed set-up. The deployed definition confirms it: every `automations` queue allows two receives and has a dead-letter queue | `automations/docker/localstack/automations.sh:L9-L33`, `gf-app-infra/modules.tf:L1518-L1649`, `gf-app-infra/modules/sqs/variables.tf:L47-L63` |
+| Visibility timeout | Set per queue in the infrastructure: 120 seconds for actions, campaign actions, instant actions and event triggers; 300 seconds for triggers and three others; 600 seconds for campaign messages. This is how long a failed event stays hidden before its second delivery, unless the listener changes it, which was not checked | [23](23-messaging-infrastructure-and-alerting.md), section E.1 |
+| Alarms | All ten queues and their dead-letter queues have alarms in production, reported to an automations channel. The switch for them is off by default and not set for staging | `gf-cloudwatch-alarms/modules.tf:L1458-L1827`, `gf-cloudwatch-alarms/variables.tf:L109-L113` |
 | Validity window on events | Trigger events carry a policy, an optional "valid until" time and a classification key as message attributes. Most date-based triggers are valid until the end of the location's local day | `automations/triggers/src/main/java/com/glofox/automations/triggers/domain/entities/TemporalValidityResolver.java:L17-L55`, `automations/common/src/main/java/com/glofox/automations/common/events/internal/EventMessageAttributes.java:L35-L48` |
 | Triage tool | A command-line tool in the repository reads those attributes from a dead-letter queue and classifies each message as expired, still valid or manual. Its default is a dry run; expired messages are quarantined to a local file, and redrive needs an interactive confirmation | `automations/scripts/dlq-triage/README.md:L1-L66` |
-| Who reads the validity window | Only the triage tool. A search for the attribute names finds no consumer in `automations` that rejects an expired event | Search result, 17 December 2026 |
+| Who reads the validity window | Only the triage tool. A search for the attribute names finds no consumer in `automations` that rejects an expired event | Search result |
 | Kill switches | A stored configuration entry can make campaigns unavailable, and another can make chosen workflow types unavailable; both are checked before any work starts | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/campaigns/StartCampaignCommandHandler.java:L115-L120`, `automations/workflows/src/main/java/com/glofox/automations/campaign_messages/application/queries/GetCampaignMessagesDueForExecutionQueryHandler.java:L34-L49`, `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java:L206-L228` |
 
 ## J. Observations
@@ -208,7 +204,7 @@ The records live in three collections: `trigger_target_executions`, `event_trigg
 |---|---|
 | Whole event payloads are written to the log at information level by the listeners, and event bodies are added to trace fields by the publisher. What personal data they hold depends on the event | `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/EventBasedTriggerEventListener.java:L62`, `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/BaseEventListener.java:L109`, `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/events/SQSPublisher.java:L153-L156` |
 | An event action is published before it is marked processed. If the save fails, the next minute's run publishes it again and the guard in section H is what prevents a second message | `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/initiate/InitiateActionCommandHandler.java:L37-L45` |
-| A trigger that exceeds its size limit keeps failing on every redelivery until the queue gives up, which the queue definition read on 18 December puts at the second receive, because the limit error is not handled separately | `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/targets/TargetLimitManager.java:L21-L26`, `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/TriggerEventListener.java:L85-L86` |
+| A trigger that exceeds its size limit keeps failing on every redelivery until the queue gives up, which the queue definition puts at the second receive, because the limit error is not handled separately | `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/targets/TargetLimitManager.java:L21-L26`, `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/TriggerEventListener.java:L85-L86` |
 | Quiet hours are two fixed times in code, not a setting of the location | `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java:L241-L242` |
 
 ## K. What was not read
@@ -217,10 +213,9 @@ The records live in three collections: `trigger_target_executions`, `event_trigg
 |---|---|
 | How a trigger's next execution date is calculated, and the individual target finders | Not read in detail |
 | Workflow and trigger creation, validation and the workflow catalogue | Only the two validators cited above |
-| The `member-aggregate` service | Read on 18 December 2026: section F and [27](27-users-auth-and-audience-services.md), section D. The pipeline that fills its member copy is still not in the analysed repositories |
-| Deployed queue definitions for the `automations` queues | Read on 18 December 2026: section I and [24](24-messaging-infrastructure-and-alerting.md), section E.1 |
+| The pipeline that fills the member copy behind `member-aggregate` | Not in the analysed repositories. The service itself is described in section F and [18](18-users-auth-and-audience-services.md), section D |
 | A tenth queue | The infrastructure defines ten queues for `automations`; the service configuration names nine. The tenth, `automations-execute-catalogue-workflow`, is fed by one event on a commands topic. No reference to it was found in the `automations` repository at the analysed commit (keyword search), so what consumes it is unknown |
-| The task action (creating a staff task instead of a message) | Read in the second pass of 18 December 2026: section B.1 and [29](29-in-app-deep-dive.md), section B.4. The task-management service that receives the task is not in the analysed repositories |
+| The task-management service that receives a staff task | Not in the analysed repositories. The task action itself is in section B.1 and [09](09-in-app-deep-dive.md), section B.4 |
 
 ## L. Key functions
 

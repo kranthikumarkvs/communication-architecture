@@ -1,20 +1,16 @@
-# 31 — Voice deep dive
+# 11 — Voice deep dive
 
-*Added on 18 December 2026, in a second pass that day. The question was whether the package had missed communication that reaches a member or a staff member inside the product, by chat, by voice, by video or through a form. The answer was first written as one document and was split the same day into five deep dives: this one for voice, [29](29-in-app-deep-dive.md) for in-app communication, [30](30-chat-deep-dive.md) for chat, [32](32-video-deep-dive.md) for video and [33](33-forms-deep-dive.md) for forms. The split moved text and changed no finding.*
-
-Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched again for this pass.
+Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched for this document.
 
 ## A. Functional overview
 
 **What the code contains.** Staff log a call on a lead. An automation can create a "Call" task for staff. "Phone call" is a consent channel.
 
-**What was not found.** Anything that places, receives, records or measures a call. Section C lists what was searched for.
+**What was not found.** Anything that places, receives, records or measures a call. Section H lists what was searched for.
 
-**Where the package had it before this pass.** One row in [22](22-announcements-and-supporting-capabilities.md), section 6.
+**Related documents.** [15](15-announcements-and-supporting-capabilities.md), section 6, lists phone calls among the capabilities present by name only; the consent channel is part of [07](07-consent-management-deep-dive.md). The neighbouring areas have deep dives of their own: [09](09-in-app-deep-dive.md) for in-app communication, [10](10-chat-deep-dive.md) for chat, [12](12-video-deep-dive.md) for video and [13](13-forms-deep-dive.md) for forms.
 
-**An earlier statement that changed.** The package said that no code places or tracks calls. That is still true for placing calls. Staff can record that a call happened, and an automation can ask staff to make one. Changed in [22](22-announcements-and-supporting-capabilities.md).
-
-## B. What the code contains
+## B. Architecture and workflow
 
 ### B.1 Staff can record that a call happened
 
@@ -32,7 +28,7 @@ Owner of the folder: `@glofoxinc/crm-ops` (`api/CODEOWNERS:L98`).
 
 ### B.2 An automation can ask staff to call
 
-The task action in [29](29-in-app-deep-dive.md), section B.4, has a type "Call". Five of the eight task steps in the default workflow templates are of that type: a call for a new lead, a birthday call, and calls at 100, 250 and 500 visits. The task is a reminder for a person. Nothing dials.
+The task action in [09](09-in-app-deep-dive.md), section B.4, has a type "Call". Five of the eight task steps in the default workflow templates are of that type: a call for a new lead, a birthday call, and calls at 100, 250 and 500 visits. The task is a reminder for a person. Nothing dials.
 
 ### B.3 Phone call as a consent channel
 
@@ -42,18 +38,34 @@ The task action in [29](29-in-app-deep-dive.md), section B.4, has a type "Call".
 
 The Twilio number model used by Desk has a voice capability flag and a voice address field (`gopkg/pkg/clients/sms/domain/twilio.go:L11-L15`, `gopkg/pkg/clients/sms/domain/twilio.go:L35`). They mirror what the provider returns for a number. No analysed code sets a voice address or handles a voice request.
 
-## C. Not found
+## C. Where it touches the send paths
 
-Placing or receiving calls, a call script or call response document, call recording, voicemail, an interactive voice menu, text to speech, click to call, call duration or outcome tracking beyond the two interaction types, and the telephony vendors searched by name. Searches: section H, rows 1 to 3.
-
-## D. Where it touches the send paths
-
-The call task is the staff task of [29](29-in-app-deep-dive.md), section B.4.
+The call task is the staff task of [09](09-in-app-deep-dive.md), section B.4.
 
 | Flow | Channel used | Consent treatment | Template source |
 |---|---|---|---|
 | Call logged by staff | None | Not checked: the consent channel for phone calls is not read when an interaction is saved | Not applicable |
 | Staff task | None | Not applicable | Not applicable |
+
+## D. Sequence diagrams
+
+### D.1 Staff log a call on a lead
+
+Drawn from the steps in section B.1.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Staff
+    participant API as Core API
+    participant DB as Core database
+    participant L as Lead listener
+    S->>API: post an interaction for a lead: type, optional description and time
+    API->>DB: save the interaction
+    API->>L: raise an event inside the Core API
+    L->>DB: on the first manual interaction, move an untouched lead to warm
+    Note over API: The member's consent for phone calls is not read
+```
 
 ## E. Implementation walkthrough
 
@@ -86,7 +98,9 @@ Read from code and definitions. Nothing was tested or called.
 | Interactions, including call logging | `@glofoxinc/crm-ops` | `api/CODEOWNERS:L98` |
 | `automations`, including the task action | `@glofoxinc/connect` | `automations/.github/CODEOWNERS:L1` |
 
-## H. What was searched, and what was not read
+## H. Not found, and what was searched
+
+**Not found.** Placing or receiving calls, a call script or call response document, call recording, voicemail, an interactive voice menu, text to speech, click to call, call duration or outcome tracking beyond the two interaction types, and the telephony vendors searched by name. Searches: rows 1 to 3 below.
 
 Scope of every search: the thirteen Glofox repositories at the pinned commits; vendored code, package folders, lock files, build output, test fixtures and the `semantic-index` folders left out; letter case ignored. "Hits" names what matched, so that a reader can judge the search.
 
@@ -96,18 +110,18 @@ Scope of every search: the thirteen Glofox repositories at the pinned commits; v
 | 2 | Telephony vendors | aircall, ringcentral, vonage, nexmo, plivo, dialpad, talkdesk, bandwidth.com, sinch | None |
 | 3 | Call handling | sip, pbx, dialer, call recording, call log, phone system, missed call | 2 files: a test fixture text and a test name, both unrelated |
 
-The searches were run again in one script at the end of this pass, and the counts above are from that run.
+The searches were run in one script, and the counts above are from that run.
 
-Not read in this pass:
+Not read:
 
 | Item | Status |
 |---|---|
-| `gymsales` | Not searched again. It is another product; [28](28-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
+| `gymsales` | Not searched for these areas. It is another product; [19](19-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
 | The rest of the Core API `Leads` and `Interactions` folders: search filters, exports, the summary | Listed, not read |
 
 ## I. IPS template: the features this area touches
 
-The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Voice is not one of them. The rows below are repeated from [21](21-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
+The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Voice is not one of them. The rows below are repeated from [33](33-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
 
 | Area | What Glofox has | Template feature it touches |
 |---|---|---|

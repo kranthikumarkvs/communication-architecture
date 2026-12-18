@@ -1,20 +1,16 @@
-# 30 — Chat deep dive
+# 10 — Chat deep dive
 
-*Added on 18 December 2026, in a second pass that day. The question was whether the package had missed communication that reaches a member or a staff member inside the product, by chat, by voice, by video or through a form. The answer was first written as one document and was split the same day into five deep dives: this one for chat, [29](29-in-app-deep-dive.md) for in-app communication, [31](31-voice-deep-dive.md) for voice, [32](32-video-deep-dive.md) for video and [33](33-forms-deep-dive.md) for forms. The split moved text and changed no finding.*
-
-Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched again for this pass.
+Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched for this document.
 
 ## A. Functional overview
 
 **What the code contains.** Staff and a member exchange SMS and WhatsApp messages in a conversation view. Glofox's own support tools receive staff and location records.
 
-**What was not found.** Live chat, a chat widget, chat between members, a chatbot. Section C lists what was searched for.
+**What was not found.** Live chat, a chat widget, chat between members, a chatbot. Section H lists what was searched for.
 
-**Where the package had it before this pass.** Conversations in [03](03-sms-deep-dive.md), [06](06-whatsapp-deep-dive.md) and [22](22-announcements-and-supporting-capabilities.md). The Intercom runtime was listed as not read.
+**Related documents.** The SMS and WhatsApp conversations are described with their channels in [03](03-sms-deep-dive.md), [06](06-whatsapp-deep-dive.md) and [15](15-announcements-and-supporting-capabilities.md); the support tools are also in [20](20-provider-integrations.md) and [17](17-notifier-pusher-and-horus-sms.md). The neighbouring areas have deep dives of their own: [09](09-in-app-deep-dive.md) for in-app communication, [11](11-voice-deep-dive.md) for voice, [12](12-video-deep-dive.md) for video and [13](13-forms-deep-dive.md) for forms.
 
-**An earlier statement that changed.** The package said that the Intercom runtime of `notifier-pusher` is a customer-messaging sync and was not read. It was read. It copies **staff** and their location to Glofox's own support tool and skips members. It is not a channel to members. Changed in [09](09-provider-integrations.md) and [26](26-notifier-pusher-and-horus-sms.md).
-
-## B. What the code contains
+## B. Architecture and workflow
 
 ### B.1 What exists: conversations over SMS and WhatsApp
 
@@ -26,7 +22,7 @@ Staff see a thread per member and can reply. The thread is built from the two me
 | WhatsApp conversation | Read live from GymSales | `communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L79-L116` |
 | Unread counts | Behind one flag per channel | `communications/pkg/flag/interfaces/flags.go:L11-L12` |
 
-Details are in [03](03-sms-deep-dive.md), [06](06-whatsapp-deep-dive.md) and [28](28-gymsales-side-of-whatsapp.md). Every message in such a thread is an SMS or a WhatsApp message, with that channel's consent rules, cost and delivery path. Nothing here is real-time: no socket or streaming connection to a client was found (section H, row 3).
+Details are in [03](03-sms-deep-dive.md), [06](06-whatsapp-deep-dive.md) and [19](19-gymsales-side-of-whatsapp.md). Every message in such a thread is an SMS or a WhatsApp message, with that channel's consent rules, cost and delivery path. Nothing here is real-time: no socket or streaming connection to a client was found (section H, row 3).
 
 ### B.2 Support tools for studio staff are not a member channel
 
@@ -40,25 +36,47 @@ Two integrations carry the word "messaging" or "chat" in their vendor's descript
 
 The deployment of the Intercom runtime exists (`glofox/.circleci/deployment-config/notifier-pusher-integrations-intercom/platform.tfvars:L5-L6`). No analysed code sends a message through either tool or reads a conversation from them. HubSpot appears only as three source fields in the Desk onboarding request (`gopkg/cmd/desk/domain/onboard.go:L58-L60`).
 
-Staff phone numbers and email addresses leave Glofox for a third party on this path. That is a data-sharing fact for the personal data map in [14](14-security-and-compliance.md), section 4.2.
+Staff phone numbers and email addresses leave Glofox for a third party on this path. That is a data-sharing fact for the personal data map in [27](27-security-and-compliance.md), section 4.2.
 
 ### B.3 Words that look like chat and are not
 
 | Where | What it is | Evidence |
 |---|---|---|
-| The automation action type "instant message" | An email sent at once by `automations`: today the two cancellation-request emails in [33](33-forms-deep-dive.md), section B.6 | `automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L10`, `automations/executors/src/main/java/com/glofox/automations/executors/domain/instant_actions/InstantActionSubtype.java:L10-L14` |
-| "Chat completions" in `communications` | Part of the address of the model used for content moderation ([22](22-announcements-and-supporting-capabilities.md), section 2) | `communications/cmd/communications/internal/azureopenai/client.go:L17` |
+| The automation action type "instant message" | An email sent at once by `automations`: today the two cancellation-request emails in [13](13-forms-deep-dive.md), section B.6 | `automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L10`, `automations/executors/src/main/java/com/glofox/automations/executors/domain/instant_actions/InstantActionSubtype.java:L10-L14` |
+| "Chat completions" in `communications` | Part of the address of the model used for content moderation ([15](15-announcements-and-supporting-capabilities.md), section 2) | `communications/cmd/communications/internal/azureopenai/client.go:L17` |
 | A "post message" call in Desk | An alert to a team channel for Glofox staff | `gopkg/cmd/desk/interfaces/slack.go:L15` |
 | A messenger page field | A field of the Twilio Notify service model; nothing reads or sets it | `communications/cmd/communications/internal/model/sms.go:L221` |
-| "Member service interaction" | A note that a partner integration writes on a lead's timeline; see [31](31-voice-deep-dive.md), section B.1 | `api/app/Glofox/Domain/Interactions/Requests/MemberCreateInteraction.php:L17-L73` |
+| "Member service interaction" | A note that a partner integration writes on a lead's timeline; see [11](11-voice-deep-dive.md), section B.1 | `api/app/Glofox/Domain/Interactions/Requests/MemberCreateInteraction.php:L17-L73` |
 
-## C. Not found
-
-Live chat, a chat widget for a website or the app, chat between members or between member and trainer inside the app, group chat, a chatbot or an assistant that answers members, and the chat vendors searched by name. Searches: section H, rows 1 to 5.
-
-## D. Where it touches the send paths
+## C. Where it touches the send paths
 
 A reply in a conversation is an SMS or a WhatsApp message, with that channel's consent rules, cost and delivery path; see [03](03-sms-deep-dive.md) and [06](06-whatsapp-deep-dive.md). The support tools in section B.2 are not on a send path: no analysed code sends a message through either tool or reads a conversation from them.
+
+## D. Sequence diagrams
+
+### D.1 Staff open a conversation and reply
+
+Drawn from the table in section B.1. The send path of the reply is in [03](03-sms-deep-dive.md) and [06](06-whatsapp-deep-dive.md).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Staff
+    participant C as communications
+    participant DB as Communications database
+    participant TW as Twilio
+    participant GS as GymSales
+    S->>C: open the conversation with a member
+    alt SMS thread
+        C->>DB: read the inbound messages
+        C->>TW: read the outbound messages live
+    else WhatsApp thread
+        C->>GS: read the thread live
+    end
+    C-->>S: one thread for the member
+    S->>C: reply
+    Note over C: The reply is an SMS or a WhatsApp message and takes that channel's send path
+```
 
 ## E. Implementation walkthrough
 
@@ -81,7 +99,7 @@ Read from code and definitions. Nothing was tested or called.
 | Also stated above | Where |
 |---|---|
 | Nothing in the conversation view is real-time: no socket or streaming connection to a client was found | Section B.1; search in section H, row 3 |
-| A GoHighLevel integration appears by name only. It is a place where forms, chat or calls could reach Glofox from outside; nothing in the analysed code confirms that | [33](33-forms-deep-dive.md), section B.7 |
+| A GoHighLevel integration appears by name only. It is a place where forms, chat or calls could reach Glofox from outside; nothing in the analysed code confirms that | [13](13-forms-deep-dive.md), section B.7 |
 
 ## G. Ownership evidence
 
@@ -92,7 +110,9 @@ Read from code and definitions. Nothing was tested or called.
 | Helpdesk configuration | `@glofoxinc/locations-squad` | `api/CODEOWNERS:L2` |
 | The `gopkg` services that create company and helpdesk records | Not identified: the repository has no `CODEOWNERS` file | Not applicable |
 
-## H. What was searched, and what was not read
+## H. Not found, and what was searched
+
+**Not found.** Live chat, a chat widget for a website or the app, chat between members or between member and trainer inside the app, group chat, a chatbot or an assistant that answers members, and the chat vendors searched by name. Searches: rows 1 to 5 below.
 
 Scope of every search: the thirteen Glofox repositories at the pinned commits; vendored code, package folders, lock files, build output, test fixtures and the `semantic-index` folders left out; letter case ignored. "Hits" names what matched, so that a reader can judge the search.
 
@@ -102,20 +122,20 @@ Scope of every search: the thirteen Glofox repositories at the pinned commits; v
 | 2 | Chat vendors | drift, freshchat, crisp.chat, tawk, sendbird, stream chat, talkjs, twilio conversations, livechatinc, olark, tidio | 2 test files that use the word "drift" in its plain sense |
 | 3 | Real-time connections | websocket, socket.io, server-sent events, eventsource, pusher.com, firebase database, ably, signalr | 42 files: indirect entries in dependency files, and false matches inside the type name "event source type" |
 | 4 | Messenger apps | messenger, instagram dm, direct message | 8 files: the model field in section B.3 and its copy in the Twilio client; a Desk helper that posts alerts |
-| 5 | Assistants | chatbot, chat bot, virtual assistant, ai agent, front desk agent, sales agent, copilot, anthropic, bedrock, llm, openai | 14 files: the moderation client in [22](22-announcements-and-supporting-capabilities.md), guidance files for coding tools, two notes about a partner, a developer tool |
+| 5 | Assistants | chatbot, chat bot, virtual assistant, ai agent, front desk agent, sales agent, copilot, anthropic, bedrock, llm, openai | 14 files: the moderation client in [15](15-announcements-and-supporting-capabilities.md), guidance files for coding tools, two notes about a partner, a developer tool |
 
-The searches were run again in one script at the end of this pass, and the counts above are from that run.
+The searches were run in one script, and the counts above are from that run.
 
-Not read in this pass:
+Not read:
 
 | Item | Status |
 |---|---|
-| `gymsales` | Not searched again. It is another product; [28](28-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
+| `gymsales` | Not searched for these areas. It is another product; [19](19-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
 | The front ends: dashboard, member app, staff app, web portal, kiosk | Not among the analysed repositories. That no chat widget was found is a statement about the thirteen repositories that were searched |
 
 ## I. IPS template: the features this area touches
 
-The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Chat is not one of them. The rows below are repeated from [21](21-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
+The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Chat is not one of them. The rows below are repeated from [33](33-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
 
 | Area | What Glofox has | Template feature it touches |
 |---|---|---|

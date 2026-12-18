@@ -1,18 +1,16 @@
-# 33 — Forms deep dive
+# 13 — Forms deep dive
 
-*Added on 18 December 2026, in a second pass that day. The question was whether the package had missed communication that reaches a member or a staff member inside the product, by chat, by voice, by video or through a form. The answer was first written as one document and was split the same day into five deep dives: this one for forms, [29](29-in-app-deep-dive.md) for in-app communication, [30](30-chat-deep-dive.md) for chat, [31](31-voice-deep-dive.md) for voice and [32](32-video-deep-dive.md) for video. The split moved text and changed no finding.*
-
-Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched again for this pass.
+Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched for this document.
 
 ## A. Functional overview
 
 **What the code contains.** Electronic agreements signed through a document provider, waivers and terms, registration fields with a location's own questions, lead source capture, a bot check, cancellation-request emails.
 
-**What was not found.** A form builder, surveys, lead-capture pages. Section C lists what was searched for.
+**What was not found.** A form builder, surveys, lead-capture pages. Section H lists what was searched for.
 
-**Where the package had it before this pass.** Two rows in [04](04-email-deep-dive.md), section C.7.
+**Related documents.** The agreement emails are among the transactional messages in [04](04-email-deep-dive.md), section C.7; the consent given on a form is in [07](07-consent-management-deep-dive.md) and [18](18-users-auth-and-audience-services.md); the queues and alarms of the agreements path are in [23](23-messaging-infrastructure-and-alerting.md). The neighbouring areas have deep dives of their own: [09](09-in-app-deep-dive.md) for in-app communication, [10](10-chat-deep-dive.md) for chat, [11](11-voice-deep-dive.md) for voice and [12](12-video-deep-dive.md) for video.
 
-## B. What the code contains
+## B. Architecture and workflow
 
 ### B.1 Electronic agreements
 
@@ -48,28 +46,7 @@ The listeners are registered beside the other transactional ones (`api/app/Glofo
 
 **The provider does not email the member.** When the service sends a document at the provider it sets a "silent" flag to the opposite of a setting named for sending emails (`gopkg/cmd/electronic-agreements/drivers/document/pandadoc/document.go:L287-L292`). That setting is false in the configuration file of every stage, production included (`gopkg/infra/configs/plat.json:L34`, mapped at `gopkg/cmd/electronic-agreements/serverless.yml:L82`; all thirteen stage files were checked). So the only emails a member receives about an agreement are the three above, sent by Glofox through SendGrid.
 
-**End to end.**
-
-```mermaid
-sequenceDiagram
-    participant M as Member
-    participant C as Core API
-    participant E as Agreements service
-    participant P as Document provider
-    participant W as Webhook listener
-    C->>E: create agreement
-    E->>P: create and send document, no provider email
-    C->>M: email with signature link
-    M->>C: open link, public redirect route
-    C->>E: ask for the signing address
-    C-->>M: redirect to viewer or provider page
-    M->>P: sign
-    P->>W: webhook
-    W->>E: event through topic and queue
-    E->>E: check signature, update agreement
-    E->>C: state changed, through topic
-    C->>M: email, agreement signed
-```
+**End to end.** The sequence is drawn in section D.1. Its steps, with their evidence:
 
 | # | Step | Evidence |
 |---|---|---|
@@ -118,7 +95,7 @@ Registration is a public route in the Core API (`api/app/Glofox/Http/Requests/Mi
 
 **Where a registration came from** is recorded as a source: dashboard, kiosk, member app, staff app, web portal, import, member transfer, Zapier, class aggregator and a few technical values (`api/app/Glofox/Http/Source.php:L28-L40`, `users/cmd/users/internal/users/register_sources.go:L5-L19`). In the `users` service, a registration that names no lead status starts as "warm" when it comes from the dashboard or the staff app and as "lead" otherwise (`users/cmd/users/internal/leads/service.go:L191-L202`, `users/cmd/users/internal/users/register_sources.go:L41-L44`).
 
-How consent given on this form is stored is in [07](07-consent-management-deep-dive.md) and [27](27-users-auth-and-audience-services.md).
+How consent given on this form is stored is in [07](07-consent-management-deep-dive.md) and [18](18-users-auth-and-audience-services.md).
 
 ### B.4 Leads and where they came from
 
@@ -133,7 +110,7 @@ A lead is a user record with lead fields. Creating one through the leads route h
 
 Source capture at registration is checked only when a flag is on for the location (`api/app/Controller/UsersController.php:L551-L559`). The lists that a form would show come from three read routes, and staff can add marketing sources (`api/app/Config/routes/2.3/leads.php:L7-L53`). In production the marketing-sources path goes to a backend named `tags`, not to the Core API (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1075-L1077`); that service was not analysed.
 
-A change of lead status is published as a "member journey stage changed" event (`api/app/Glofox/Domain/Leads/Services/MemberJourneyPublisher.php:L61-L81`). `automations` uses it to start lead workflows; see [23](23-automations-send-decisions.md), section D. This is the link between a form submission and the first automated message or call task.
+A change of lead status is published as a "member journey stage changed" event (`api/app/Glofox/Domain/Leads/Services/MemberJourneyPublisher.php:L61-L81`). `automations` uses it to start lead workflows; see [16](16-automations-send-decisions.md), section D. This is the link between a form submission and the first automated message or call task.
 
 Owner of the leads folder: `@glofoxinc/users` (`api/CODEOWNERS:L101`).
 
@@ -155,7 +132,7 @@ When a member asks to cancel a membership or an add-on, `automations` sends an e
 
 The wording tells the member that the request was received and that the studio has been notified. The studio's only notice is its copy of that email. The templates are files in the repository: a location cannot edit them, and they are in English only.
 
-**What publishes the two commands was not found.** A search of the Core API, the `users` service, `gopkg`, the `glofox` monorepo and the shared contract library found the command names only in `automations` and in the queue definition. The form on which the member writes the reason is therefore in a service or front end outside the analysed repositories. See [17 §27](17-unknowns-and-gaps.md).
+**What publishes the two commands was not found.** A search of the Core API, the `users` service, `gopkg`, the `glofox` monorepo and the shared contract library found the command names only in `automations` and in the queue definition. The form on which the member writes the reason is therefore in a service or front end outside the analysed repositories. See [30 §27](30-unknowns-and-gaps.md).
 
 ### B.7 Services and pages seen by name whose code was not provided
 
@@ -172,18 +149,63 @@ Six services or pages appear by name in route tables, infrastructure definitions
 
 No consumer of the third-party user event was found in the analysed repositories (section H, row 6: outside vendored code and infrastructure definitions, only two tracer names matched).
 
-Two more services of this kind belong to other areas: task management in [29](29-in-app-deep-dive.md), section B.4, and the live class link service in [32](32-video-deep-dive.md), section B.2. [17](17-unknowns-and-gaps.md), §21 and §24 to §26, holds the open questions about all eight.
+Two more services of this kind belong to other areas: task management in [09](09-in-app-deep-dive.md), section B.4, and the live class link service in [12](12-video-deep-dive.md), section B.2. [30](30-unknowns-and-gaps.md), §21 and §24 to §26, holds the open questions about all eight.
 
-## C. Not found
-
-A form builder, lead-capture or enquiry forms as server-side objects, custom fields on a member beyond the question list, health questionnaires, surveys, satisfaction or recommendation scores, feedback requests after a class, and the form and survey vendors searched by name. Searches: section H, rows 1 to 4.
-
-## D. Where it touches the send paths
+## C. Where it touches the send paths
 
 | Flow | Channel used | Consent treatment | Template source |
 |---|---|---|---|
 | Signature request and signed confirmation | Email, transactional | Transactional | Location's override or the platform default |
 | Cancellation request | Email, system type, from `automations` | Marked as not marketing, so the marketing consent check is skipped (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/BaseEmailActionExecutor.java:L82-L92`) | Fixed file in `automations` |
+
+## D. Sequence diagrams
+
+### D.1 A member signs an agreement
+
+The steps and their evidence are in section B.1.
+
+```mermaid
+sequenceDiagram
+    participant M as Member
+    participant C as Core API
+    participant E as Agreements service
+    participant P as Document provider
+    participant W as Webhook listener
+    C->>E: create agreement
+    E->>P: create and send document, no provider email
+    C->>M: email with signature link
+    M->>C: open link, public redirect route
+    C->>E: ask for the signing address
+    C-->>M: redirect to viewer or provider page
+    M->>P: sign
+    P->>W: webhook
+    W->>E: event through topic and queue
+    E->>E: check signature, update agreement
+    E->>C: state changed, through topic
+    C->>M: email, agreement signed
+```
+
+### D.2 A member asks to cancel a membership or an add-on
+
+Drawn from the steps in section B.6. What publishes the request was not found in the analysed repositories.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Publisher of the request<br/>not found
+    participant Q as Instant-actions queue
+    participant A as automations
+    participant C as communications
+    participant M as Member
+    participant S as Studio
+    P-)Q: one of two cancellation-request commands
+    Q->>A: deliver the command
+    A->>A: read member, location, membership or add-on, reason and time
+    A->>A: load the fixed template and add the location's address in copy
+    A->>C: email command, system type, marked as not marketing
+    C-->>M: email saying the request was received
+    C-->>S: copy of the same email
+```
 
 ## E. Implementation walkthrough
 
@@ -222,7 +244,9 @@ Read from code and definitions. Nothing was tested or called.
 
 The agreements alarms report to a topic named for a platform squad (`gf-cloudwatch-alarms/modules.tf:L2156`). An alarm topic's name is a hint about who is paged, not evidence of who owns the code.
 
-## H. What was searched, and what was not read
+## H. Not found, and what was searched
+
+**Not found.** A form builder, lead-capture or enquiry forms as server-side objects, custom fields on a member beyond the question list, health questionnaires, surveys, satisfaction or recommendation scores, feedback requests after a class, and the form and survey vendors searched by name. Searches: rows 1 to 4 below.
 
 Scope of every search: the thirteen Glofox repositories at the pinned commits; vendored code, package folders, lock files, build output, test fixtures and the `semantic-index` folders left out; letter case ignored. "Hits" names what matched, so that a reader can judge the search.
 
@@ -235,9 +259,9 @@ Scope of every search: the thirteen Glofox repositories at the pinned commits; v
 | 5 | Publisher of the cancellation commands | The two command names | 4 files: three in `automations`, and the queue definition |
 | 6 | Consumers of third-party user events | crmintegration, and crm integration with any separator | 14 files: infrastructure, gateway and alarm definitions, one repository guidance file, and two tracer names that reuse a repository name. No application code |
 
-The searches were run again in one script at the end of this pass, and the counts above are from that run.
+The searches were run in one script, and the counts above are from that run.
 
-Not read in this pass:
+Not read:
 
 | Item | Status |
 |---|---|
@@ -246,11 +270,11 @@ Not read in this pass:
 | The rest of the Core API `Leads` and `Interactions` folders: search filters, exports, the summary | Listed, not read |
 | The services in section B.7 | Not provided |
 | What the document provider stores, and its account settings | Not visible in code |
-| `gymsales` | Not searched again. It is another product; [28](28-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
+| `gymsales` | Not searched for these areas. It is another product; [19](19-gymsales-side-of-whatsapp.md) covers the WhatsApp path only. Whether that product has chat, call or form features is outside this package |
 
 ## I. IPS template: the features this area touches
 
-The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Form-related communication is not one of them. The rows below are repeated from [21](21-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
+The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Form-related communication is not one of them. The rows below are repeated from [33](33-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
 
 | Area | What Glofox has | Template feature it touches |
 |---|---|---|

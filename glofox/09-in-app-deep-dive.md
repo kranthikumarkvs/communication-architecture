@@ -1,24 +1,20 @@
-# 29 — In-app deep dive
+# 09 — In-app deep dive
 
-*Added on 18 December 2026, in a second pass that day. The question was whether the package had missed communication that reaches a member or a staff member inside the product, by chat, by voice, by video or through a form. The answer was first written as one document and was split the same day into five deep dives: this one for in-app communication, [30](30-chat-deep-dive.md) for chat, [31](31-voice-deep-dive.md) for voice, [32](32-video-deep-dive.md) for video and [33](33-forms-deep-dive.md) for forms. The split moved text and changed no finding.*
-
-Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched again for this pass.
+Confidence for this document: CONFIRMED for what the code and definitions contain at the pinned commits, unless a row says otherwise. Each "not found" rests on a keyword search of the thirteen Glofox repositories with vendored code left out; the searches are listed in section H. `gymsales` belongs to another product and was not searched for this document.
 
 ## A. Functional overview
 
 **What the code contains.** A notification feed for the member, announcements, a two-way conversation view for staff, and staff tasks that an automation can create.
 
-**What was not found.** A message centre with read state, banners or pop-ups, guided tours. Section C lists what was searched for.
+**What was not found.** A message centre with read state, banners or pop-ups, guided tours. Section H lists what was searched for.
 
-**Where the package had it before this pass.** Feed in [05](05-push-notifications-deep-dive.md), announcements and conversations in [22](22-announcements-and-supporting-capabilities.md). The task action was listed as not read.
+**Related documents.** The feed that the `push-notifications` binary serves is in [05](05-push-notifications-deep-dive.md); announcements and the conversation view are in [15](15-announcements-and-supporting-capabilities.md); what `automations` decides before an action is in [16](16-automations-send-decisions.md). The neighbouring areas have deep dives of their own: [10](10-chat-deep-dive.md) for chat, [11](11-voice-deep-dive.md) for voice, [12](12-video-deep-dive.md) for video and [13](13-forms-deep-dive.md) for forms.
 
-**An earlier statement that changed.** The package said that the task action in `automations` was not read. It was read. It creates a task for staff in a task-management service; it sends nothing to a member. Changed in [23](23-automations-send-decisions.md).
-
-## B. What the code contains
+## B. Architecture and workflow
 
 ### B.1 The member's notification feed
 
-[05](05-push-notifications-deep-dive.md), section C.5, describes the feed that the `push-notifications` binary serves. The Core API holds a second implementation of the same feed. It was read in this pass.
+[05](05-push-notifications-deep-dive.md), section C.5, describes the feed that the `push-notifications` binary serves. The Core API holds a second implementation of the same feed.
 
 | Implementation | Route | What it returns | Evidence |
 |---|---|---|---|
@@ -28,7 +24,7 @@ Confidence for this document: CONFIRMED for what the code and definitions contai
 
 The current Core API action lives in a domain controller that the older controller extends (`api/app/Controller/PushNotificationsController.php:L37`). Owner of the folder: `@glofoxinc/connect` (`api/CODEOWNERS:L106`).
 
-**Which one receives production traffic.** The production route table sends the older path and a version 2.0 path to the Core API (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473`) and the version 3 path to `push-notifications` (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1397-L1404`). Which of them each app version calls is client behaviour and was not visible; see [17 §7](17-unknowns-and-gaps.md).
+**Which one receives production traffic.** The production route table sends the older path and a version 2.0 path to the Core API (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473`) and the version 3 path to `push-notifications` (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1397-L1404`). Which of them each app version calls is client behaviour and was not visible; see [30 §7](30-unknowns-and-gaps.md).
 
 **Same store.** The newer service reads the `push_notifications` collection of the Core database (`communications/cmd/push-notifications/interfaces/push_notifications_repository.go:L53-L55`). The Core API reads through its own `PushNotification` model (`api/app/Model/PushNotification.php:L9`). That the two are one collection follows from the model's name and was not confirmed against a database. PARTIALLY VERIFIED.
 
@@ -36,15 +32,15 @@ The feed has no read state. A search for read markers, unread counts and badge c
 
 ### B.2 Announcements
 
-Described in [22](22-announcements-and-supporting-capabilities.md), section 1: staff publish news items, the member app asks for the list, and nothing is pushed (`communications/cmd/communications/internal/usecases/announcements/apihandler.go:L88-L106`). One rule was added to that document in this pass: an announcement of type video must carry a YouTube address; see [32](32-video-deep-dive.md), section B.3.
+Described in [15](15-announcements-and-supporting-capabilities.md), section 1: staff publish news items, the member app asks for the list, and nothing is pushed (`communications/cmd/communications/internal/usecases/announcements/apihandler.go:L88-L106`). An announcement of type video must carry a YouTube address; see [12](12-video-deep-dive.md), section B.3.
 
 ### B.3 The conversation view for staff
 
-Described in [22](22-announcements-and-supporting-capabilities.md), section 5, and repeated in [30](30-chat-deep-dive.md), section B.1, because it is the nearest thing to chat in the analysed code.
+Described in [15](15-announcements-and-supporting-capabilities.md), section 5, and repeated in [10](10-chat-deep-dive.md), section B.1, because it is the nearest thing to chat in the analysed code.
 
 ### B.4 Staff tasks created by an automation
 
-An automation step has one of three action types: a message, a task, or an instant message (`automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L7-L12`). The factory picks the executor from that type (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/ActionExecutorFactory.java:L37-L48`). The task action was listed as not read in [23](23-automations-send-decisions.md); it is now read.
+An automation step has one of three action types: a message, a task, or an instant message (`automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L7-L12`). The factory picks the executor from that type (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/ActionExecutorFactory.java:L37-L48`).
 
 | # | Step | Evidence |
 |---|---|---|
@@ -59,7 +55,7 @@ Task types are Email, Call, SMS, To-Do and Sales-Meeting (`automations/triggers/
 
 Of the 23 default workflow templates, six contain task steps: five tasks of type Call and three of type To-Do (counted by script over `automations/workflows/src/main/resources/templates/`). The lead-enquiry template holds a "Call lead" task ten minutes after the enquiry, switched off by default (`automations/workflows/src/main/resources/templates/default_status_lead_enquiry_workflow.json:L11-L25`).
 
-What happens to a task after it is created is not visible. The task-management service is not among the analysed repositories: who sees the task, whether staff are notified, and how it is closed are unknown. What the definitions show about that service, by name only, is in the table below; see also [17 §25](17-unknowns-and-gaps.md).
+What happens to a task after it is created is not visible. The task-management service is not among the analysed repositories: who sees the task, whether staff are notified, and how it is closed are unknown. What the definitions show about that service, by name only, is in the table below; see also [30 §25](30-unknowns-and-gaps.md).
 
 | Service | Evidence that it exists | What it probably holds, and what is unknown |
 |---|---|---|
@@ -77,16 +73,61 @@ flowchart LR
     INS --> COMMS
 ```
 
-## C. Not found
-
-A message centre or inbox for members other than the feed, read receipts or unread counts on the feed, banners, pop-ups, "what's new" notices, guided product tours and the vendors usually behind them. Searches: section H, rows 1 to 4.
-
-## D. Where it touches the send paths
+## C. Where it touches the send paths
 
 | Flow | Channel used | Consent treatment | Template source |
 |---|---|---|---|
 | Staff task | None | Not applicable | Not applicable |
 | Feed entry | Written when a push is sent | Marketing entries are hidden from members who have not opted in | The push text |
+
+## D. Sequence diagrams
+
+### D.1 A member opens the notification list
+
+Drawn from section B.1. Which path an app version calls is decided in the apps and was not visible.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant APP as Member app
+    participant GW as Routing gateway
+    participant API as Core API
+    participant PN as push-notifications
+    participant DB as Core database
+    APP->>GW: ask for the member's notifications
+    alt older path or version 2.0 path
+        GW->>API: production route to the Core API
+        API->>DB: read through the PushNotification model
+        API-->>APP: list, newest first, marketing entries left out unless the member opted in
+    else version 3 path
+        GW->>PN: production route to push-notifications
+        PN->>DB: read the push_notifications collection
+        PN-->>APP: list
+    end
+```
+
+### D.2 An automation creates a staff task
+
+Drawn from the steps in section B.4.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as automations<br/>trigger or campaign step
+    participant H as Action handler
+    participant X as Task executor
+    participant TM as Task-management service<br/>code not provided
+    T->>H: step of type task
+    H->>H: skip a target that the trigger has already handled
+    H->>X: pick the executor for the type
+    X->>X: build the task: who it is about, name, type, notes, due at the end of the day
+    alt not a dry run
+        X->>TM: POST the task for the location
+        TM-->>X: task identifier, or an error outside the success range
+        X->>H: store the identifier with the execution record
+    end
+    Note over TM: Who sees the task, and whether staff are notified, is not visible
+```
 
 ## E. Implementation walkthrough
 
@@ -107,11 +148,11 @@ Read from code and definitions. Nothing was tested or called.
 | Limitation | Evidence |
 |---|---|
 | The feed has no read state | Section B.1; search in section H, row 4 |
-| Two implementations of the feed exist. Which of them each app version calls is client behaviour and was not visible | Section B.1; [17 §7](17-unknowns-and-gaps.md) |
+| Two implementations of the feed exist. Which of them each app version calls is client behaviour and was not visible | Section B.1; [30 §7](30-unknowns-and-gaps.md) |
 | That the two implementations read one collection follows from the model's name and was not confirmed against a database. PARTIALLY VERIFIED | Section B.1 |
-| Announcements are not pushed: the member app asks for the list | Section B.2; [22](22-announcements-and-supporting-capabilities.md), section 1 |
+| Announcements are not pushed: the member app asks for the list | Section B.2; [15](15-announcements-and-supporting-capabilities.md), section 1 |
 | A task step writes no interaction on the member's timeline | Section B.4 |
-| What happens to a task after it is created is not visible: who sees the task, whether staff are notified, and how it is closed are unknown | Section B.4; [17 §25](17-unknowns-and-gaps.md) |
+| What happens to a task after it is created is not visible: who sees the task, whether staff are notified, and how it is closed are unknown | Section B.4; [30 §25](30-unknowns-and-gaps.md) |
 
 ## G. Ownership evidence
 
@@ -122,7 +163,9 @@ Read from code and definitions. Nothing was tested or called.
 | `automations`, including the task action | `@glofoxinc/connect` | `automations/.github/CODEOWNERS:L1` |
 | The task-management service | Not identified | Not applicable |
 
-## H. What was searched, and what was not read
+## H. Not found, and what was searched
+
+**Not found.** A message centre or inbox for members other than the feed, read receipts or unread counts on the feed, banners, pop-ups, "what's new" notices, guided product tours and the vendors usually behind them. Searches: rows 1 to 4 below.
 
 Scope of every search: the thirteen Glofox repositories at the pinned commits; vendored code, package folders, lock files, build output, test fixtures and the `semantic-index` folders left out; letter case ignored. "Hits" names what matched, so that a reader can judge the search.
 
@@ -133,9 +176,9 @@ Scope of every search: the thirteen Glofox repositories at the pinned commits; v
 | 3 | Banners and tours | pop-up, what's new, product tour, appcues, pendo, userpilot, walkme, announcement banner, in-app banner | 15 files, all false matches inside longer words such as "depend on" |
 | 4 | Read state | mark as read, is_read, read_at, unread, badge count | 57 files: the unread conversation code and flags of section B.3, and false matches on "is read only" |
 
-The searches were run again in one script at the end of this pass, and the counts above are from that run.
+The searches were run in one script, and the counts above are from that run.
 
-Not read in this pass:
+Not read:
 
 | Item | Status |
 |---|---|
@@ -144,10 +187,10 @@ Not read in this pass:
 
 ## I. IPS template: the features this area touches
 
-The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. In-app communication is not one of them. The rows below are repeated from [21](21-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
+The IPS requirements template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. In-app communication is not one of them. The rows below are repeated from [33](33-ips-template-prefill-glofox.md), section "Outside the six features of the template", and say where this area would show up if the team fills in the template.
 
 | Area | What Glofox has | Template feature it touches |
 |---|---|---|
 | In-app feed | A list of the notifications sent to a member, served by two implementations | Push notifications: a feed entry is written when a push is sent |
-| In-app announcements | News items the app asks for; nothing is sent | None. See [22](22-announcements-and-supporting-capabilities.md) |
+| In-app announcements | News items the app asks for; nothing is sent | None. See [15](15-announcements-and-supporting-capabilities.md) |
 | Staff tasks | An automation can create a task for staff in place of a message | None: nothing reaches a member |

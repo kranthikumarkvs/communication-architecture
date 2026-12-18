@@ -1,20 +1,20 @@
-# 26 — notifier-pusher and the Horus SMS path
+# 17 — notifier-pusher and the Horus SMS path
 
-*Added on 18 December 2026. `notifier-pusher` is a package in the `glofox` repository, which was not part of the first analysis.*
+*`notifier-pusher` is a package in the `glofox` repository.*
 
-*Second pass of 18 December 2026: the Intercom tasks were read. They copy staff and location records to a support tool for studio staff and skip members. One task of the booking-partner runtime was also read. See [30](30-chat-deep-dive.md), section B.2, and [32](32-video-deep-dive.md), section B.1.*
+*The Intercom tasks copy staff and location records to a support tool for studio staff and skip members; see [10](10-chat-deep-dive.md), section B.2. One task of the booking-partner runtime passes the online class link to the partner; see [12](12-video-deep-dive.md), section B.1.*
 
 Confidence for this document: CONFIRMED for what the code and deployment files contain. Whether a path carries traffic today cannot be read from code; that limit is stated where it applies.
 
 ## A. What this document settles
 
-1. **`notifier-pusher` is not a notification sender in the usual sense.** It turns internal events into calls to outside systems: partner webhooks, a mailing-list provider, a support tool for studio staff, the GymSales system, and Twilio for SMS. It sends no email and no push message. This answers gap §1 in [17](17-unknowns-and-gaps.md).
+1. **`notifier-pusher` is not a notification sender in the usual sense.** It turns internal events into calls to outside systems: partner webhooks, a mailing-list provider, a support tool for studio staff, the GymSales system, and Twilio for SMS. It sends no email and no push message. This answers gap §1 in [30](30-unknowns-and-gaps.md).
 2. **The Horus SMS path is complete and deployed.** Horus publishes an event, `notifier-pusher` picks it up and calls **Twilio Notify**. Two containers are configured for that step in production.
 3. **The caller of the Horus refund route is `notifier-pusher`.** It reports a failed Twilio call so that Horus can refund the credits.
 4. **`notifier-pusher` is part of a two-way link with a mailing-list provider that changes consent.** It registers a webhook at the provider, and the Core API receives it: a subscribe or unsubscribe at the provider becomes email consent on or off in Glofox. A bulk sync in `notifier-pusher` can write the same thing.
 5. **It does not consume the push event to send a push.** It only forwards that event to partners that subscribed to it.
 
-Booking confirmations, reminders and other transactional messages are not produced here. The first version of this package suspected they were; they are started in the Core API instead (see [04](04-email-deep-dive.md), section C.7).
+Booking confirmations, reminders and other transactional messages are not produced here; they are started in the Core API (see [04](04-email-deep-dive.md), section C.7).
 
 ## B. What it is
 
@@ -37,7 +37,7 @@ Eight runtime names exist in code (`glofox/packages/notifier-pusher/src/envSchem
 | Default | Partner webhooks and the GymSales member sync | 2, 12 | `glofox/.circleci/deployment-config/notifier-pusher-default/platform.tfvars:L5-L6` |
 | Twilio integration | Sends SMS for the Horus path | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L5-L6` |
 | Mailchimp integration | Mailing-list sync | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-mailchimp/platform.tfvars:L5-L6` |
-| Intercom integration | Copies staff and location records to a support tool for studio staff; members are skipped ([30](30-chat-deep-dive.md), section B.2) | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-intercom/platform.tfvars:L5-L6` |
+| Intercom integration | Copies staff and location records to a support tool for studio staff; members are skipped ([10](10-chat-deep-dive.md), section B.2) | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-intercom/platform.tfvars:L5-L6` |
 | A booking-partner runtime and two brand runtimes | Partner-specific | Not read | `glofox/packages/notifier-pusher/src/services.ts:L102-L111` |
 
 A decision record from about December 2024 lists a fourth integration runtime, for "Glofox automated message" (`glofox/packages/notifier-pusher/0003_integrations-refactor.md:L20-L23`, Documentation), and the infrastructure registers a service of that name (`gf-app-infra/variables.tf:L1301`). No runtime of that name exists in the code at the analysed commit, and the one HTTP client that posts an automated message to Horus is registered but used by no task (`glofox/packages/notifier-pusher/src/Infra/Http/HorusMessageHttpClient.ts:L14-L26`; keyword search for the class name finds only its registration). NOT FOUND as a working path.
@@ -74,13 +74,13 @@ Step 3 has a consequence: an `SMS_TRIGGERED` event is published three times, onc
 | A cache remembers which tasks already ran for a message, so a redelivery repeats only the tasks that did not finish. The record expires after 30 days and is removed when all tasks are done | `glofox/packages/notifier-pusher/src/Domain/Handler/AbstractEventHandler.ts:L83-L103`, `glofox/packages/notifier-pusher/src/Infra/Redis/RedisTaskCache.ts:L21-L28` |
 | Errors are logged and reported to the monitoring agent | `glofox/packages/notifier-pusher/src/Domain/Handler/DomainEventErrorHandler.ts:L15-L34` |
 | Each queue allows three receives, then the message goes to a dead-letter queue | `gf-app-infra/modules.tf:L641-L654`, `gf-app-infra/modules.tf:L657-L691` |
-| No alarm is defined on those dead-letter queues | See [24](24-messaging-infrastructure-and-alerting.md), section H.3 |
+| No alarm is defined on those dead-letter queues | See [23](23-messaging-infrastructure-and-alerting.md), section H.3 |
 
-The task cache is the only per-message duplicate guard found in any of the sending services. `communications` has none (see [12](12-reliability-and-error-handling.md)).
+The task cache is the only per-message duplicate guard found in any of the sending services. `communications` has none (see [25](25-reliability-and-error-handling.md)).
 
 ## D. The Horus SMS path, end to end
 
-[03](03-sms-deep-dive.md) could follow this path only as far as the published event. The rest is below.
+[03](03-sms-deep-dive.md), section D.5, shows this path in one diagram. The steps are set out below, each with its evidence.
 
 ```mermaid
 sequenceDiagram
@@ -123,7 +123,7 @@ sequenceDiagram
 | 13 | If the Twilio call throws, the task logs it and posts the failure to Horus | `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L78-L84`, `glofox/packages/notifier-pusher/src/Infra/Http/HorusMessageFailureHttpClient.ts:L14-L32` |
 | 14 | Horus marks the transaction failed and refunds the credits | `horus/app/src/messages/routes/apiKeyAuthenticated/v1/messages.ts:L13-L21`, `horus/app/src/messages/services/messageReportsService.ts:L16-L21` |
 
-Production deployment of the Twilio runtime: two containers, up to six, scaled on the length of its queue; it is given the Horus address, the `communications` address and references to default Twilio credentials (`glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L1-L19`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L23-L60`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L62-L94`). The Horus routes are published on the production gateway (see [25](25-gateway-routing-and-exposure.md)).
+Production deployment of the Twilio runtime: two containers, up to six, scaled on the length of its queue; it is given the Horus address, the `communications` address and references to default Twilio credentials (`glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L1-L19`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L23-L60`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L62-L94`). The Horus routes are published on the production gateway (see [24](24-gateway-routing-and-exposure.md)).
 
 ### D.1 The two SMS paths side by side
 
@@ -152,11 +152,11 @@ Both are deployed and both are routed. That is as far as code goes.
 | The Twilio runtime is configured with two containers in production and has a queue alarm | The Horus path is still operated |
 | The Horus message routes are in the production route table | The Horus path is still reachable |
 
-Gap §2 in [17](17-unknowns-and-gaps.md) is narrowed, not closed: the remaining question is a traffic measurement, for example the message count on the Twilio integration queue over 30 days.
+Gap §2 in [30](30-unknowns-and-gaps.md) is narrowed, not closed: the remaining question is a traffic measurement, for example the message count on the Twilio integration queue over 30 days.
 
 ### D.3 An external deadline
 
-Twilio's changelog entry of 18 November 2026 says the end-of-life date of Twilio Notify has moved to 31 October 2027, after which requests to the Notify API stop working and SMS sent through it no longer reach users. Source: <https://www.twilio.com/en-us/changelog/twilio-notify-end-of-life-timing-update>, read on 18 December 2026.
+Twilio's changelog entry of 18 November 2026 says the end-of-life date of Twilio Notify has moved to 31 October 2027, after which requests to the Notify API stop working and SMS sent through it no longer reach users. Source: <https://www.twilio.com/en-us/changelog/twilio-notify-end-of-life-timing-update>.
 
 This is an external source, not repository evidence, and it was not checked against the Twilio accounts. If it applies, the Horus path stops sending on that date unless it is retired or moved first. `communications` can still create Notify services during SMS provisioning behind a flag (`communications/cmd/communications/internal/usecases/messageconfiguration/service.go:L320-L334`).
 
@@ -194,7 +194,7 @@ Both consent writes go through the Core API consent service. They therefore foll
 | Generic partner webhooks | Any partner in the `integrators` collection receives the event types it subscribed to. The types the code can forward include `CONSENT_UPDATED` and `MOBILE_NOTIFICATION_INITIATED` | `glofox/packages/notifier-pusher/src/Domain/Task/TriageV2GenericWebhookForwarder.ts:L75-L94`, `glofox/packages/notifier-pusher/src/Domain/Task/TriageV2GenericWebhookForwarder.ts:L244-L264` |
 | Push event | `MOBILE_NOTIFICATION_INITIATED` is in the list of events that get only the generic webhook task. No task sends a push | `glofox/packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts:L820-L833`, `glofox/packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts:L184-L193` |
 
-The GymSales member sync is separate from WhatsApp. WhatsApp messages do not depend on it; see [28](28-gymsales-side-of-whatsapp.md).
+The GymSales member sync is separate from WhatsApp. WhatsApp messages do not depend on it; see [19](19-gymsales-side-of-whatsapp.md).
 
 ## G. Observations
 
@@ -220,9 +220,8 @@ G5 and G10 were read from control flow and were not exercised.
 
 | Item | Status |
 |---|---|
-| The booking-partner runtime and the two brand runtimes | Not read; outside messaging. One exception, read in the second pass of 18 December: the task that confirms a booking to the partner passes the online class link ([32](32-video-deep-dive.md), section B.1) |
-| The Intercom tasks | Read in the second pass of 18 December. Staff and location records only ([30](30-chat-deep-dive.md), section B.2) |
-| The `notifier-webhooks`, `auth`, `booking` and `booking-api` packages of the same repository | Not read, except the files in `auth` cited in [27](27-users-auth-and-audience-services.md) |
+| The booking-partner runtime and the two brand runtimes | Not read; outside messaging. One exception: the task that confirms a booking to the partner passes the online class link ([12](12-video-deep-dive.md), section B.1) |
+| The `notifier-webhooks`, `auth`, `booking` and `booking-api` packages of the same repository | Not read, except the files in `auth` cited in [18](18-users-auth-and-audience-services.md) |
 | Contents of the `integrators` collection: which partners exist and which events they subscribed to | Runtime data; not inspected by design |
 | Whether the Horus path carries traffic | Not derivable from code |
 | The "Glofox automated message" runtime | NOT FOUND in the code at the analysed commit |

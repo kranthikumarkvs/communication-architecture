@@ -1,6 +1,6 @@
-# 28 — GymSales side of WhatsApp
+# 19 — GymSales side of WhatsApp
 
-*Added on 18 December 2026 from a clone of the `gymsales` repository, which belongs to a different product and was not part of the first analysis.*
+*Read from a clone of the `gymsales` repository, which belongs to a different product.*
 
 Confidence for this document: CONFIRMED for what the GymSales code contains at the analysed commit. Only the part of GymSales that the Glofox WhatsApp path touches was read. The rest of that product is out of scope.
 
@@ -8,7 +8,7 @@ Confidence for this document: CONFIRMED for what the GymSales code contains at t
 
 ## A. What this document settles
 
-[06](06-whatsapp-deep-dive.md) could describe WhatsApp only up to an HTTP call to GymSales. Gap §5 in [17](17-unknowns-and-gaps.md) listed what was unknown behind that call. Most of it is now answered.
+[06](06-whatsapp-deep-dive.md) describes WhatsApp up to an HTTP call to GymSales. This document describes what happens behind that call; gap §5 in [30](30-unknowns-and-gaps.md) lists what remains unknown.
 
 | Question from gap §5 | Answer | Section |
 |---|---|---|
@@ -20,7 +20,7 @@ Confidence for this document: CONFIRMED for what the GymSales code contains at t
 | How is a location's number onboarded? | In GymSales: a company gets a WhatsApp number, a switch, and a link to the Glofox location identifier | C |
 | Cost per message | Not in code. GymSales exposes a count of billable messages | H |
 
-One behaviour was not visible from Glofox at all: **GymSales sends its own consent notice before the first message to a new recipient.** Section D.
+One behaviour cannot be seen from the Glofox code at all: **GymSales sends its own consent notice before the first message to a new recipient.** Section D.
 
 ## B. The interface between the two systems
 
@@ -54,7 +54,7 @@ GymSales also offers a status lookup for one message and a usage count (`gymsale
 | "Enabled" means: a company switch is on and a WhatsApp number is assigned | `gymsales/app/models/company.rb:L614-L616` |
 | A number is bought from a GymSales company screen, which requires a Twilio sub-account | `gymsales/app/controllers/companies_controller.rb:L156-L165` |
 
-So the statement in [06](06-whatsapp-deep-dive.md) that Glofox does not talk to Twilio for WhatsApp stays true, and the provider behind GymSales is Twilio as well. The Twilio sub-account used here belongs to the GymSales number. It is not the sub-account that `communications` creates per location for SMS.
+So Glofox does not talk to Twilio for WhatsApp, as [06](06-whatsapp-deep-dive.md) says, and the provider behind GymSales is Twilio as well. The Twilio sub-account used here belongs to the GymSales number. It is not the sub-account that `communications` creates per location for SMS.
 
 ## D. What happens to one outbound message
 
@@ -96,7 +96,7 @@ sequenceDiagram
 | 9 | The worker sends through Twilio. A template uses the provider's content identifier and variables; free text uses the body | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L75-L96` |
 | 10 | On success the record becomes "sent" with the provider's message identifier | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L98-L103` |
 
-**What this changes in [06](06-whatsapp-deep-dive.md).** That document said the session window is displayed by Glofox and not enforced. It is not enforced by Glofox; GymSales enforces it and answers with an error. `communications` treats such an error as a final outcome without telling the sender (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L622-L637`). So a free-text message outside the window is dropped quietly from the staff member's point of view. The allowance slot is given back in that case (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L591-L603`).
+**The session window, seen from both sides.** Glofox shows the window to staff and does not enforce it ([06](06-whatsapp-deep-dive.md), section C.5). GymSales enforces it and answers with an error. `communications` treats such an error as a final outcome without telling the sender (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L622-L637`). So a free-text message outside the window is dropped quietly from the staff member's point of view. The allowance slot is given back in that case (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L591-L603`).
 
 ### D.1 Failures
 
@@ -148,7 +148,7 @@ Until a status reaches Glofox, `communications` knows only that GymSales accepte
 
 No job that deletes rows from this table was found (keyword search of the workers and scheduled tasks for the table name together with delete, destroy, purge, retention or cleanup). Retention is therefore unknown and, by the code read, unlimited. This adds one store to the question in gap §14: WhatsApp message text of Glofox members is held in another product's database.
 
-Keyword replies such as STOP are not interpreted on this path in GymSales; the reply is passed to Glofox, which updates consent as described in [08](08-communication-preferences.md).
+Keyword replies such as STOP are not interpreted on this path in GymSales; the reply is passed to Glofox, which updates consent as described in [14](14-communication-preferences.md).
 
 ## H. Usage count
 
@@ -183,7 +183,7 @@ These exist and were not analysed, because they are not part of sending or recei
 
 | Link | Where it is visible |
 |---|---|
-| Glofox sends member records and consent changes to GymSales | Sender: [26](26-notifier-pusher-and-horus-sms.md), section F. Receiver: `gymsales/app/controllers/api/glofox/api_controller.rb:L5-L23` |
+| Glofox sends member records and consent changes to GymSales | Sender: [17](17-notifier-pusher-and-horus-sms.md), section F. Receiver: `gymsales/app/controllers/api/glofox/api_controller.rb:L5-L23` |
 | GymSales reads a member's consent from Glofox | `gymsales/app/lib/integrations/glofox/member_consent.rb:L13-L22` |
 | A service named after a GymSales migration is registered in the Glofox infrastructure | `gf-app-infra/variables.tf:L1335` |
 

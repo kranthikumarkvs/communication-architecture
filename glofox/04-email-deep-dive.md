@@ -2,8 +2,6 @@
 
 Confidence for this document: CONFIRMED unless a row says otherwise.
 
-**Update of 18 December 2026.** The services that start email from outside the first five repositories have now been read: `users` (password reset, new-member event) and `auth-v2` (sign-in code, verification code, password-changed notice). The priority queue has a publisher, and the queue definitions are known. The rows below are updated; the detail is in [27](27-users-auth-and-audience-services.md) and [24](24-messaging-infrastructure-and-alerting.md).
-
 ## A. Functional overview
 
 **What it does.** Sends HTML email to members and staff of a location through SendGrid, adds unsubscribe mechanics to marketing mail, tracks delivery and engagement for campaign mail, and exposes insights to the dashboard.
@@ -15,7 +13,7 @@ Confidence for this document: CONFIRMED unless a row says otherwise.
 | Staff in dashboard or pro app | `POST /communications/v1/emails/send` → `SendEmailV1` | One-off or bulk message to selected members | `communications/cmd/communications/internal/usecases/sendmail/apihandler.go:L32-L41` |
 | Staff preview | `POST /communications/v1/emails/preview` → `SendEmailV1` | Sends a real email with a `{PREVIEW}` subject prefix | `communications/cmd/communications/internal/usecases/sendmail/processing/builder.go:L41-L52` |
 | Automation workflow or campaign | `SendEmailV1`, sub-user type `CUSTOMER` | Marketing and lifecycle mail designed in BeeFree | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/BeeFreeEmailActionExecutor.java:L93-L94` |
-| Automation instant action | `SendEmailV1`, sub-user type `SYSTEM` | Today, the email a member receives after asking to cancel a membership or an add-on, with the location in copy ([33](33-forms-deep-dive.md), section B.6) | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/instant_actions/EmailInstantActionExecutor.java:L143-L144` |
+| Automation instant action | `SendEmailV1`, sub-user type `SYSTEM` | Today, the email a member receives after asking to cancel a membership or an add-on, with the location in copy ([13](13-forms-deep-dive.md), section B.6) | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/instant_actions/EmailInstantActionExecutor.java:L143-L144` |
 | Core API transactional sender | `SendEmailV1`, `is_marketing=false` | Receipts, booking mail and other templates rendered by the monolith | `api/app/Glofox/Domain/Communications/Services/CommunicationsPublisher.php:L86-L102` |
 | Core API to an arbitrary address | `SEND_EMAIL_TO_ADDRESS` | Mail to someone who is not a member | `api/app/Glofox/Domain/Communications/Services/SendEmailToAddressPublisher.php:L29-L55` |
 | `users` service | `SEND_EMAIL_FROM_TEMPLATE`, identifier `RESET_PASSWORD`, sub-user type `SYSTEM` | Password-reset email. The only template-by-identifier send found | `users/cmd/users/internal/notifications/internal/publisher/publisher.go:L215-L242`, `communications/cmd/communications/internal/usecases/sendmail/from_template.go:L50-L106` |
@@ -180,19 +178,17 @@ Consequences:
 
 ### C.6 Other entry points
 
-**Template by identifier (`SEND_EMAIL_FROM_TEMPLATE`).** Accepted only when `meta.sourceType` is the users service. Loads the location's template override merged with the platform default, skips if disabled, renders with supplied variables, then follows the normal path: `communications/cmd/communications/internal/usecases/sendmail/from_template.go:L50-L116`. The one publisher found is the password-reset flow in `users`: identifier `RESET_PASSWORD`, three variables (location name, first name, reset link), at most ten requests per member in 24 hours, and no priority attribute, so it shares the standard queue with campaign mail (`users/cmd/users/internal/notifications/internal/wire/wire.go:L12-L21`, `users/cmd/users/internal/passwordreset/internal/ratelimit/limiter.go:L12-L15`, `users/cmd/users/internal/notifications/internal/publisher/publisher.go:L215-L242`). See [27](27-users-auth-and-audience-services.md), section B.3.
+**Template by identifier (`SEND_EMAIL_FROM_TEMPLATE`).** Accepted only when `meta.sourceType` is the users service. Loads the location's template override merged with the platform default, skips if disabled, renders with supplied variables, then follows the normal path: `communications/cmd/communications/internal/usecases/sendmail/from_template.go:L50-L116`. The one publisher found is the password-reset flow in `users`: identifier `RESET_PASSWORD`, three variables (location name, first name, reset link), at most ten requests per member in 24 hours, and no priority attribute, so it shares the standard queue with campaign mail (`users/cmd/users/internal/notifications/internal/wire/wire.go:L12-L21`, `users/cmd/users/internal/passwordreset/internal/ratelimit/limiter.go:L12-L15`, `users/cmd/users/internal/notifications/internal/publisher/publisher.go:L215-L242`). See [18](18-users-auth-and-audience-services.md), section B.3.
 
 **To a raw address (`SEND_EMAIL_TO_ADDRESS`).** No member lookup and no consent check. Key chosen from the from-address or its domain: `communications/cmd/communications/internal/usecases/sendemailtoaddress/handler.go:L162-L192`.
 
-**New member added.** Consumes `NEW_MEMBER_ADDED`, prepares a welcome email and staff notification emails from templates, sends through the same handler: `communications/cmd/communications/internal/usecases/newmemberadded/handler.go:L84-L135`. Two publishers of the event were found: the Core API registration code and the `users` service (`api/app/Controller/UsersController.php:L4089-L4095`, `api/app/Glofox/Domain/Clients/Legacy/LegacyCreateClientHandler.php:L472-L477`, `users/cmd/users/internal/notifications/internal/publisher/publisher.go:L71-L94`). In `users` a failed publish is only logged, so the welcome email is then never sent (`users/cmd/users/internal/notifications/service.go:L39-L52`). The queue this consumer reads, and its dead-letter queue, have no alarm in the alarm repository ([24](24-messaging-infrastructure-and-alerting.md), section H).
+**New member added.** Consumes `NEW_MEMBER_ADDED`, prepares a welcome email and staff notification emails from templates, sends through the same handler: `communications/cmd/communications/internal/usecases/newmemberadded/handler.go:L84-L135`. Two publishers of the event were found: the Core API registration code and the `users` service (`api/app/Controller/UsersController.php:L4089-L4095`, `api/app/Glofox/Domain/Clients/Legacy/LegacyCreateClientHandler.php:L472-L477`, `users/cmd/users/internal/notifications/internal/publisher/publisher.go:L71-L94`). In `users` a failed publish is only logged, so the welcome email is then never sent (`users/cmd/users/internal/notifications/service.go:L39-L52`). The queue this consumer reads, and its dead-letter queue, have no alarm in the alarm repository ([23](23-messaging-infrastructure-and-alerting.md), section H).
 
-**Sign-in and verification codes (`auth-v2`).** `auth-v2` builds the HTML itself from its own template files, with subjects and text fixed in English, and publishes a finished `SendEmailV1` command. These emails do not use the template system, so a location cannot edit or translate them. The two code emails carry the priority attribute and travel through the priority queue; the "Password has changed" notice does not (`auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L69-L104`, `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L39-L42`, `auth-v2/cmd/auth-v2/usecase/notifications/send_change_password_notification.go:L56-L99`). See [27](27-users-auth-and-audience-services.md), section C.
+**Sign-in and verification codes (`auth-v2`).** `auth-v2` builds the HTML itself from its own template files, with subjects and text fixed in English, and publishes a finished `SendEmailV1` command. These emails do not use the template system, so a location cannot edit or translate them. The two code emails carry the priority attribute and travel through the priority queue; the "Password has changed" notice does not (`auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L69-L104`, `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L39-L42`, `auth-v2/cmd/auth-v2/usecase/notifications/send_change_password_notification.go:L56-L99`). See [18](18-users-auth-and-audience-services.md), section C.
 
 **Monolith fallback.** `Transactional\Sender` publishes to `communications`. If that throws anything other than a data-leak exception, it reports to Sentry and sends directly through SendGrid SMTP: `api/app/Glofox/Domain/Transactional/Sender.php:L75-L101`. Mail sent this way bypasses everything in this document.
 
 ### C.7 Transactional messages the Core API starts
-
-*Added on 17 December 2026. The first version described the common sender but did not list what feeds it.*
 
 The Core API keeps its own catalogue of 22 transactional message identifiers (`api/app/Glofox/Domain/Transactional/Messages/Identifier.php:L35-L56`) and 20 listener classes that react to business events. Each listener loads the location's version of the message, fills in the variables, renders the template and hands the result to the sender described under "Monolith fallback" above.
 
@@ -217,13 +213,13 @@ The Core API keeps its own catalogue of 22 transactional message identifiers (`a
 | Online facility created | `ActivateOnlineBookingConfirmationEmailTemplate` | Sends nothing; switches on the online booking confirmation template | `api/app/Glofox/Domain/Facilities/Events/Providers/ListenerProvider.php:L14`, `api/app/Glofox/Domain/Transactional/Events/Listeners/ActivateOnlineBookingConfirmationEmailTemplate.php:L27` |
 | None found | `SendPaymentFailedMessage` | Payment failed. The class exists; a search of `api/app` finds nothing that registers it | `api/app/Glofox/Domain/Transactional/Events/Listeners/SendPaymentFailedMessage.php:L79` |
 
-*Second pass of 18 December 2026.* Three rows of this table are traced end to end: the signature request and the signed confirmation in [33](33-forms-deep-dive.md), section B.1, with the document provider and the public link in the email, and the online-class variant of the booking confirmation in [32](32-video-deep-dive.md), section B.1, with the join link it carries.
+Three rows of this table are traced end to end: the signature request and the signed confirmation in [13](13-forms-deep-dive.md), section B.1, with the document provider and the public link in the email, and the online-class variant of the booking confirmation in [12](12-video-deep-dive.md), section B.1, with the join link it carries.
 
 Three more facts about this part of the monolith:
 
-- **Language.** Before rendering, the dispatcher sets a translator to the location's language and country: `api/app/Glofox/Domain/Transactional/MessageDispatcher.php:L86-L108`, `api/app/Glofox/Domain/Translation/Translator.php:L28-L68`. The language is the location's, not the member's. See [20](20-communication-templates-deep-dive.md).
+- **Language.** Before rendering, the dispatcher sets a translator to the location's language and country: `api/app/Glofox/Domain/Transactional/MessageDispatcher.php:L86-L108`, `api/app/Glofox/Domain/Translation/Translator.php:L28-L68`. The language is the location's, not the member's. See [08](08-communication-templates-deep-dive.md).
 - **Other senders in the same folder.** Nine task classes send booking and sign-up notifications to members and staff. Two examples of where they are wired in: `api/app/Glofox/GlofoxServiceProvider.php:L1882-L1884`, `api/app/Controller/UsersController.php:L1054`. They were not traced.
-- **Time-based triggers.** Five trigger classes cover messages such as "before membership expires" and "after not attending": `api/app/Glofox/Domain/Transactional/Triggers/Provider.php:L19-L28`. What runs them was not found by search, and they were not traced. See [17 §13](17-unknowns-and-gaps.md).
+- **Time-based triggers.** Five trigger classes cover messages such as "before membership expires" and "after not attending": `api/app/Glofox/Domain/Transactional/Triggers/Provider.php:L19-L28`. What runs them was not found by search, and they were not traced. See [30 §13](30-unknowns-and-gaps.md).
 
 ## D. Sequence diagrams
 
@@ -313,7 +309,7 @@ sequenceDiagram
 
 ### Tokens
 
-`communications` replaces these in subject and body: `BRANCH_EMAIL`, `BRANCH_NAME`, `MEMBER_FIRST_NAME`, `WEB_PORTAL_MEMBERSHIP_URL`, `FACEBOOK_URL`, `INSTAGRAM_URL`, `TWITTER_URL`, `WEBSITE_URL`, and `UNSUBSCRIBE_URL` for marketing mail only (`communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L392-L416`). `automations` resolves its own, larger set of merge tags before publishing. See [20](20-communication-templates-deep-dive.md).
+`communications` replaces these in subject and body: `BRANCH_EMAIL`, `BRANCH_NAME`, `MEMBER_FIRST_NAME`, `WEB_PORTAL_MEMBERSHIP_URL`, `FACEBOOK_URL`, `INSTAGRAM_URL`, `TWITTER_URL`, `WEBSITE_URL`, and `UNSUBSCRIBE_URL` for marketing mail only (`communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L392-L416`). `automations` resolves its own, larger set of merge tags before publishing. See [08](08-communication-templates-deep-dive.md).
 
 ### What gets stored
 
@@ -323,7 +319,7 @@ Attachments wait in an S3 bucket between upload and send, and the send step dele
 
 ### Error handling in the provider client
 
-One attempt, no backoff. Any transport error or a status outside 200–300 becomes a generic error that propagates to the queue (`communications/cmd/communications/internal/sendgrid/client.go:L54-L76`). Retry is whatever the queue does, and the queue definitions are now known: a message is received at most twice, about two minutes apart, and then moves to a dead-letter queue (`gf-app-infra/modules/sqs/main.tf:L4-L28`, `communications/cmd/communications/internal/queue/consumer.go:L14-L15`). See [24](24-messaging-infrastructure-and-alerting.md), section D.1.
+One attempt, no backoff. Any transport error or a status outside 200–300 becomes a generic error that propagates to the queue (`communications/cmd/communications/internal/sendgrid/client.go:L54-L76`). Retry is whatever the queue does, and the queue definitions say: a message is received at most twice, about two minutes apart, and then moves to a dead-letter queue (`gf-app-infra/modules/sqs/main.tf:L4-L28`, `communications/cmd/communications/internal/queue/consumer.go:L14-L15`). See [23](23-messaging-infrastructure-and-alerting.md), section D.1.
 
 ### Recommended reading order
 
@@ -345,15 +341,15 @@ One attempt, no backoff. Any transport error or a status outside 200–300 becom
 | Limitation | Evidence |
 |---|---|
 | API returns success when publishing fails | `communications/cmd/communications/internal/usecases/sendmail/processing/service.go:L79-L88` |
-| No deduplication in `communications`; a retry after a SendGrid success but before acknowledgement resends. Sends requested by `automations` have a guard upstream, see [23](23-automations-send-decisions.md) | `communications/cmd/communications/internal/usecases/sendmail/handler.go:L106-L134` |
+| No deduplication in `communications`; a retry after a SendGrid success but before acknowledgement resends. Sends requested by `automations` have a guard upstream, see [16](16-automations-send-decisions.md) | `communications/cmd/communications/internal/usecases/sendmail/handler.go:L106-L134` |
 | Message history limited to four source types | `communications/cmd/communications/internal/model/email_message.go:L9-L14` |
 | Delivery events only for campaign origin | `communications/cmd/communications/internal/usecases/webhook/service.go:L106-L115` |
 | Custom sender domains require a code change | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L249-L272` |
 | No bounce or complaint suppression logic | Not found in the analysed repositories |
-| No throttling or rate limiting in `communications`. No scheduling in `communications`; `automations` schedules campaign messages and delayed triggers, and the Core API has five time-based transactional triggers that were not traced | Not found by a search of the first five repositories. See [23](23-automations-send-decisions.md) and section C.7. Outside `communications`, two request limits were found on 18 December (password reset in `users`, second factor in the login service) and the public gateway has a default throttle: [27](27-users-auth-and-audience-services.md), [25](25-gateway-routing-and-exposure.md) |
+| No throttling or rate limiting in `communications`. No scheduling in `communications`; `automations` schedules campaign messages and delayed triggers, and the Core API has five time-based transactional triggers that were not traced | Not found by a search of `api`, `automations`, `communications`, `gopkg` and `horus`. See [16](16-automations-send-decisions.md) and section C.7. Outside `communications`, two request limits were found (password reset in `users`, second factor in the login service) and the public gateway has a default throttle: [18](18-users-auth-and-audience-services.md), [24](24-gateway-routing-and-exposure.md) |
 | No general inbound mailbox | Not found. The only inbound path is mail-to unsubscribe |
-| Priority queue carries only sign-in and verification codes | Found on 18 December 2026: `auth-v2` is the only publisher of the priority attribute in the analysed repositories (`auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L30-L48`). Password-reset, welcome and booking mail share the standard queue with campaigns. The queue is created in production and development but not in staging (`gf-app-infra/configs/platform.tfvars:L142`) |
-| Two receives, then the dead-letter queue. No alarm on the email-to-address and new-member queues or their dead-letter queues | `gf-app-infra/modules/sqs/main.tf:L4-L28`; keyword search of the alarm repository, see [24](24-messaging-infrastructure-and-alerting.md), section H |
+| Priority queue carries only sign-in and verification codes | `auth-v2` is the only publisher of the priority attribute in the analysed repositories (`auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L30-L48`). Password-reset, welcome and booking mail share the standard queue with campaigns. The queue is created in production and development but not in staging (`gf-app-infra/configs/platform.tfvars:L142`) |
+| Two receives, then the dead-letter queue. No alarm on the email-to-address and new-member queues or their dead-letter queues | `gf-app-infra/modules/sqs/main.tf:L4-L28`; keyword search of the alarm repository, see [23](23-messaging-infrastructure-and-alerting.md), section H |
 | `auth-v2` emails are outside the template system: English only, not editable per location | `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L95` |
 
 ## IPS Part C answers for email
@@ -363,5 +359,5 @@ One attempt, no backoff. Any transport error or a status outside 200–300 becom
 | Provider and account structure | SendGrid. Sub-users: test, system, shared customer, plus three corporate-specific sub-users. Six API keys and four webhook verification keys in configuration. |
 | Custom domain setup, manual or automated | Manual and in code. Each custom domain is a set of Go constants, an API key and a webhook key. |
 | Marketing and transactional separation | By flag, not by account. `is_marketing` controls consent, unsubscribe headers and the unsubscribe token. |
-| Bounce, spam and unsubscribe handling | Bounce and spam events stored for campaign mail only. Unsubscribe by link, RFC 8058 one-click and mail-to; see [08](08-communication-preferences.md). |
+| Bounce, spam and unsubscribe handling | Bounce and spam events stored for campaign mail only. Unsubscribe by link, RFC 8058 one-click and mail-to; see [14](14-communication-preferences.md). |
 | Inbound inbox | Not found. |

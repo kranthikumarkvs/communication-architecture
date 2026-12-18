@@ -1,12 +1,12 @@
-# 27 — Users, authentication and audience services
+# 18 — Users, authentication and audience services
 
-*Added on 18 December 2026 from three repositories that were not part of the first analysis: `users`, `auth-v2` and `member-aggregate`. The last one holds two services, `member-aggregate` and `audiences`.*
+*Read from three repositories: `users`, `auth-v2` and `member-aggregate`. The last one holds two services, `member-aggregate` and `audiences`.*
 
 Confidence for this document: CONFIRMED for what the code and deployment files contain. Limits are stated where a flow leaves these repositories.
 
 ## A. What this document settles
 
-| Gap in [17](17-unknowns-and-gaps.md) | Answer |
+| Gap in [30](30-unknowns-and-gaps.md) | Answer |
 |---|---|
 | §4. How are device registrations written, and does a member keep one device or several? | The `users` service consumes the registration event and stores **one** device per member. Section B.1 |
 | §4. When are `NEW_MEMBER_ADDED` and `SEND_EMAIL_FROM_TEMPLATE` published? | At registration, and for a password-reset email. Sections B.2 and B.3 |
@@ -126,11 +126,11 @@ flowchart LR
 | The consumer | `communications/cmd/communications/internal/queue/email_priority_consumer.go:L31-L63` |
 | An alarm when the oldest priority message is 180 seconds old | `gf-cloudwatch-alarms/modules.tf:L1063-L1074` |
 
-No other publisher of the attribute was found in the eight added repositories (keyword search). The earlier search of the first five found none. So the priority lane carries sign-in and verification codes only; password-reset, welcome and booking emails share the normal queue with campaigns.
+No other publisher of the attribute was found in any of the thirteen Glofox repositories (keyword search). So the priority lane carries sign-in and verification codes only; password-reset, welcome and booking emails share the normal queue with campaigns.
 
 ### C.2 Where these emails get their content
 
-The HTML is built inside `auth-v2` from three template files and passed as finished content (`auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L95`, `auth-v2/cmd/auth-v2/usecase/notifications/send_change_password_notification.go:L69-L82`). The subjects and texts are fixed in English. They do not use the template system described in [20](20-communication-templates-deep-dive.md), so a location cannot edit or translate them there.
+The HTML is built inside `auth-v2` from three template files and passed as finished content (`auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L95`, `auth-v2/cmd/auth-v2/usecase/notifications/send_change_password_notification.go:L69-L82`). The subjects and texts are fixed in English. They do not use the template system described in [08](08-communication-templates-deep-dive.md), so a location cannot edit or translate them there.
 
 ## D. `member-aggregate` and `audiences`
 
@@ -138,7 +138,7 @@ The HTML is built inside `auth-v2` from three template files and passed as finis
 |---|---|---|
 | Owner: `@glofoxinc/crm-ops` | `member-aggregate/CODEOWNERS:L1-L2` | Configuration |
 | Two services in one repository | `member-aggregate/cmd/member-aggregate/main.go:L27-L30`, `member-aggregate/cmd/audiences/domain/audience_response.go:L3-L18` | Direct code |
-| Both have a public prefix on the gateway | [25](25-gateway-routing-and-exposure.md) | Infrastructure |
+| Both have a public prefix on the gateway | [24](24-gateway-routing-and-exposure.md) | Infrastructure |
 
 ### D.1 What an audience is
 
@@ -196,7 +196,7 @@ This is a third place where consent values are held, next to the two stores desc
 | The "reachable" count shown with an audience total treats a missing consent row or an empty value as consent. Only a stored refusal counts as no consent | `member-aggregate/cmd/member-aggregate/repository/trino_query_builder.go:L379-L396` |
 | WhatsApp and phone-call consent are not in the returned flags | `member-aggregate/cmd/member-aggregate/domain/user_response.go:L3-L7` |
 
-The flags are a copy for display and counting. They do not decide a send: `automations` and `communications` apply their own checks at send time, as described in [07](07-consent-management-deep-dive.md) and [23](23-automations-send-decisions.md). The "reachable" count can still differ from what is sent, because the count treats "no record" as consent and the send-time rules do not all do so.
+The flags are a copy for display and counting. They do not decide a send: `automations` and `communications` apply their own checks at send time, as described in [07](07-consent-management-deep-dive.md) and [16](16-automations-send-decisions.md). The "reachable" count can still differ from what is sent, because the count treats "no record" as consent and the send-time rules do not all do so.
 
 ### D.4 What remains unknown: freshness
 
@@ -218,10 +218,10 @@ Facts with their evidence. Whether each is acceptable is a decision for the owne
 | E1 | Registration succeeds when the consent sync to `communications` fails. The member record then holds a consent that the consent store does not | `users/cmd/users/internal/aggregation/service.go:L178-L186` |
 | E2 | Event publishing after registration is not retried. A lost `NEW_MEMBER_ADDED` means no welcome email | `users/cmd/users/internal/notifications/service.go:L38-L54` |
 | E3 | One device per member | `users/cmd/users/internal/device/service.go:L23-L30` |
-| E4 | The password-reset link, with its token, and the sign-in code are inside command payloads on the commands topic, which production archives (see [24](24-messaging-infrastructure-and-alerting.md), section F) | `users/cmd/users/internal/notifications/internal/mapper/password_reset.go:L23-L27`, `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L97` |
+| E4 | The password-reset link, with its token, and the sign-in code are inside command payloads on the commands topic, which production archives (see [23](23-messaging-infrastructure-and-alerting.md), section F) | `users/cmd/users/internal/notifications/internal/mapper/password_reset.go:L23-L27`, `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L97` |
 | E5 | Sign-in and verification emails are fixed English text built outside the template system | Section C.2 |
 | E6 | The `CONSENT_UPDATED` event from registration, and the consent flags from `member-aggregate`, cover email, SMS and push only | `users/cmd/users/internal/notifications/internal/mapper/consent.go:L12-L24`, `member-aggregate/cmd/member-aggregate/domain/user_response.go:L3-L7` |
-| E7 | Audience pages are separate queries on changing data with offset paging. A member can be skipped or returned twice if the data changes between pages. `automations` holds the whole audience in memory and has duplicate guards (see [23](23-automations-send-decisions.md)) | `member-aggregate/cmd/member-aggregate/repository/user_repository.go:L98-L106` |
+| E7 | Audience pages are separate queries on changing data with offset paging. A member can be skipped or returned twice if the data changes between pages. `automations` holds the whole audience in memory and has duplicate guards (see [16](16-automations-send-decisions.md)) | `member-aggregate/cmd/member-aggregate/repository/user_repository.go:L98-L106` |
 | E8 | An audience query that takes longer than 30 seconds is stopped and not retried by the query engine. For a campaign this surfaces as a failed fetch in `automations` | `member-aggregate/.circleci/deployment-config/member-aggregate/platform.tfvars:L51-L53` |
 | E9 | The device handler logs the full registration event | `users/cmd/users/internal/device/internal/handler/handler.go:L29` |
 

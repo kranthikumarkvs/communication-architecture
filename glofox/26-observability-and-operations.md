@@ -1,8 +1,6 @@
-# 13 — Observability and operations
+# 26 — Observability and operations
 
-Confidence for this document: CONFIRMED for what the code emits and for the alarm definitions read on 18 December 2026. Dashboards, on-call arrangements and runbooks are NOT FOUND. One operational tool outside `communications` was found on 17 December 2026: a dead-letter-queue triage tool in `automations` (section 5).
-
-**Update, 18 December 2026.** The alarm definitions were found in a separate repository, `gf-cloudwatch-alarms`. Section 3 now has a part 3.1 for them, and the troubleshooting lists in section 6 are extended for the dead-letter queues, the Horus SMS path, the priority email queue and the GymSales side of WhatsApp.
+Confidence for this document: CONFIRMED for what the code emits and for the alarm definitions. Dashboards, on-call arrangements and runbooks are NOT FOUND. One operational tool outside `communications` was found: a dead-letter-queue triage tool in `automations` (section 5).
 
 ## 1. What each service emits
 
@@ -47,7 +45,7 @@ No alert was found in the service code for: queue depth, consumer failure rate, 
 
 ### 3.1 Infrastructure alarms
 
-*Added on 18 December 2026.* Full tables are in [24](24-messaging-infrastructure-and-alerting.md), section H.
+Full tables are in [23](23-messaging-infrastructure-and-alerting.md), section H.
 
 | What is watched | Threshold | Where the alarm goes | Evidence |
 |---|---|---|---|
@@ -60,7 +58,7 @@ No alert was found in the service code for: queue depth, consumer failure rate, 
 
 All alarm topics feed one function that posts to Slack (`gf-cloudwatch-alarms/modules.tf:L197-L225`). The `communications` queue alarms are created in production only (`gf-cloudwatch-alarms/variables.tf:L133-L137`, `gf-cloudwatch-alarms/configs/eu-west-1/gf-cloudwatch-alarms/platform.tfvars:L42`).
 
-**Not covered by any alarm in that repository:** the WhatsApp queue, the email-to-address queue and the new-member queue, with their dead-letter queues; provider error rates; delivery outcomes; the `horus`, `users`, `auth-v2` and `member-aggregate` services; the dead-letter queues of `notifier-pusher`. This rests on keyword searches of the alarm repository, listed in [24](24-messaging-infrastructure-and-alerting.md), section H.3.
+**Not covered by any alarm in that repository:** the WhatsApp queue, the email-to-address queue and the new-member queue, with their dead-letter queues; provider error rates; delivery outcomes; the `horus`, `users`, `auth-v2` and `member-aggregate` services; the dead-letter queues of `notifier-pusher`. This rests on keyword searches of the alarm repository, listed in [23](23-messaging-infrastructure-and-alerting.md), section H.3.
 
 ## 4. Support and reporting surfaces
 
@@ -103,7 +101,7 @@ What these jobs tell us about operations:
 - Consent schema roll-out and fixes are done by script, location list by location list.
 - Moving the inbound webhook URL is a bulk operation against Twilio, which confirms that webhook targets are per-location runtime configuration.
 
-`automations` has one operational tool of its own: a command-line tool that reads a dead-letter queue, classifies each message as expired, still valid or manual from the validity attributes on the message, and by default only reports. Expired messages can be quarantined to a local file; redrive needs an interactive confirmation (`automations/scripts/dlq-triage/README.md:L1-L66`, Documentation; the tool was not run). `automations` also has two stored switches that make campaigns or chosen workflow types unavailable ([23](23-automations-send-decisions.md), section I).
+`automations` has one operational tool of its own: a command-line tool that reads a dead-letter queue, classifies each message as expired, still valid or manual from the validity attributes on the message, and by default only reports. Expired messages can be quarantined to a local file; redrive needs an interactive confirmation (`automations/scripts/dlq-triage/README.md:L1-L66`, Documentation; the tool was not run). `automations` also has two stored switches that make campaigns or chosen workflow types unavailable ([16](16-automations-send-decisions.md), section I).
 
 ## 6. Troubleshooting guide
 
@@ -117,7 +115,7 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 4. `message_credit_audits` by `request_id` shows debits and refunds. More debits than recipients means a command was retried.
 5. Trace: filter Honeycomb by `glofox.context.request.id` and `glofox.stream = sms`.
 6. Twilio console for the sub-account in the location's `message_configs`.
-7. If the message was sent from a Horus message screen, none of the above applies. That path is Horus, then `notifier-pusher`, then Twilio Notify: check the Horus transaction, the Twilio-integration queue of `notifier-pusher` and its logs. See [26](26-notifier-pusher-and-horus-sms.md), section D.
+7. If the message was sent from a Horus message screen, none of the above applies. That path is Horus, then `notifier-pusher`, then Twilio Notify: check the Horus transaction, the Twilio-integration queue of `notifier-pusher` and its logs. See [17](17-notifier-pusher-and-horus-sms.md), section D.
 
 ### "The member did not get the email"
 
@@ -128,7 +126,7 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 5. SendGrid activity feed for the right sub-user (test, system, shared customer or corporate).
 6. If the Core API sent it through the SMTP fallback, nothing in `communications` will show it.
 7. Sign-in and verification codes travel on the priority email queue, which has its own alarm at 180 seconds. Password-reset and welcome emails travel on the normal queue behind campaign mail.
-8. No welcome email after registration: the `NEW_MEMBER_ADDED` event may not have been published. The registration code logs a publish failure and does not retry. See [27](27-users-auth-and-audience-services.md), section B.2.
+8. No welcome email after registration: the `NEW_MEMBER_ADDED` event may not have been published. The registration code logs a publish failure and does not retry. See [18](18-users-auth-and-audience-services.md), section B.2.
 
 ### "The member did not get the push"
 
@@ -144,7 +142,7 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 2. `message_usage_counters` for the location and month against its allowance and overage mode.
 3. GymSales conversation for the member through the conversations API.
 4. A 4xx from GymSales is not stored anywhere in Glofox; only the log line remains. A free-text message outside the 24-hour window is one such case.
-5. GymSales accepted the message but it never arrived: the outcome is recorded in GymSales only. GymSales can answer a status request for one message identifier, but the Glofox client has no call for it. See [28](28-gymsales-side-of-whatsapp.md), sections B and F.
+5. GymSales accepted the message but it never arrived: the outcome is recorded in GymSales only. GymSales can answer a status request for one message identifier, but the Glofox client has no call for it. See [19](19-gymsales-side-of-whatsapp.md), sections B and F.
 6. A member who received an unexpected consent notice: GymSales sends one before the first message from a location to a new recipient.
 
 ### "A member says they opted out but still gets messages"
@@ -171,7 +169,7 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 
 No test, script or service was run for this analysis.
 
-## 8. Signals of the services read on 18 December 2026
+## 8. Signals of the other services
 
 Not analysed in the same depth as section 1. Listed so that an engineer knows where to look.
 

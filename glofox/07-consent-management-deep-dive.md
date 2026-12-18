@@ -2,8 +2,6 @@
 
 Confidence for this document: CONFIRMED unless a row says otherwise.
 
-**Update of 18 December 2026.** Reading the added repositories found two more writers of consent, a third place where consent values are held, and the consumers of the `CONSENT_UPDATED` event. Section C.5 and the limitations table are extended. The two-store model described below is unchanged.
-
 This document describes mechanisms that exist in code. It does not state that the platform complies with GDPR, TCPA, CAN-SPAM, PECR or any other regulation.
 
 ## A. Functional overview
@@ -170,9 +168,9 @@ Changing a schema from split to mixed is rejected; mixed to split, and no change
 
 ### C.5 Other writers of consent
 
-Inbound SMS keywords, inbound WhatsApp keywords and unsubscribe links all end in the same Core API consent endpoint. They are described in [08](08-communication-preferences.md).
+Inbound SMS keywords, inbound WhatsApp keywords and unsubscribe links all end in the same Core API consent endpoint. They are described in [14](14-communication-preferences.md).
 
-Three more writers were found on 18 December 2026, and they do not behave the same way.
+Three more writers exist, and they do not behave the same way.
 
 | Writer | What it writes | Path it takes | Evidence |
 |---|---|---|---|
@@ -182,9 +180,9 @@ Three more writers were found on 18 December 2026, and they do not behave the sa
 
 Points to keep in mind:
 
-- Both mailing-list paths have the same effect: an unsubscribe made at the mailing-list provider becomes an email opt-out in Glofox, and a subscribe there turns email consent **on**. The webhook does it as soon as the provider calls. The bulk sync does it when an "integration updated" event with the action "sync users" arrives, and no publisher of that action was found. The bulk sync sends the older one-boolean format; which requester rule in "Who may change consent" it falls under was not traced. The whole link is described in [26](26-notifier-pusher-and-horus-sms.md), section E.
-- The `users` registration path saves the member record first and calls `communications` second, the reverse of the Core API consent endpoint, and its failure handling leaves the same drift described in the limitations. Whether this implementation serves production registrations is not determinable: the production route table sends `/2.0/register` to the Core API. See [27](27-users-auth-and-audience-services.md), section B.2.
-- GymSales sends a consent notice of its own before the first WhatsApp message to a recipient. It records nothing in either Glofox store. See [28](28-gymsales-side-of-whatsapp.md), section D.
+- Both mailing-list paths have the same effect: an unsubscribe made at the mailing-list provider becomes an email opt-out in Glofox, and a subscribe there turns email consent **on**. The webhook does it as soon as the provider calls. The bulk sync does it when an "integration updated" event with the action "sync users" arrives, and no publisher of that action was found. The bulk sync sends the older one-boolean format; which requester rule in "Who may change consent" it falls under was not traced. The whole link is described in [17](17-notifier-pusher-and-horus-sms.md), section E.
+- The `users` registration path saves the member record first and calls `communications` second, the reverse of the Core API consent endpoint, and its failure handling leaves the same drift described in the limitations. Whether this implementation serves production registrations is not determinable: the production route table sends `/2.0/register` to the Core API. See [18](18-users-auth-and-audience-services.md), section B.2.
+- GymSales sends a consent notice of its own before the first WhatsApp message to a recipient. It records nothing in either Glofox store. See [19](19-gymsales-side-of-whatsapp.md), section D.
 
 ### C.6 Copies and consumers of consent outside the two stores
 
@@ -195,7 +193,7 @@ Points to keep in mind:
 | `CONSENT_UPDATED` event, consumed by `notifier-pusher` | The whole member record is posted to GymSales when a GymSales integrator exists for the namespace; partners that subscribed receive the event on their webhook | Keeps other systems in step | `glofox/packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts:L658-L662`, `glofox/packages/notifier-pusher/src/Domain/Task/TriageV2GenericWebhookForwarder.ts:L75-L94` |
 | `CONSENT_UPDATED` event, on a queue named for CRM integrations | The consumer is not in the analysed repositories | Unknown | `gf-app-infra/modules.tf:L2414-L2427` |
 
-How the third copy is filled, and how old it can be, is not found in the analysed repositories ([17](17-unknowns-and-gaps.md), gap §20). Its "reachable" count treats a missing consent row as consent, which the send-time rules do not all do, so the count shown for an audience can be higher than the number actually sent.
+How the third copy is filled, and how old it can be, is not found in the analysed repositories ([30](30-unknowns-and-gaps.md), gap §20). Its "reachable" count treats a missing consent row as consent, which the send-time rules do not all do, so the count shown for an audience can be higher than the number actually sent.
 
 ## D. Sequence diagrams
 
@@ -287,7 +285,7 @@ sequenceDiagram
 
 ### Operational commands
 
-The `communications` binary ships command-line jobs for consent: assign a schema to a list of locations, update schemas for locations, sync user consent, and a v3 backfill. They are listed in [13](13-observability-and-operations.md). Their existence suggests migrations were run location by location; when and for whom is not in the code.
+The `communications` binary ships command-line jobs for consent: assign a schema to a list of locations, update schemas for locations, sync user consent, and a v3 backfill. They are listed in [26](26-observability-and-operations.md). Their existence suggests migrations were run location by location; when and for whom is not in the code.
 
 ### Recommended reading order
 
@@ -319,13 +317,13 @@ The `communications` binary ships command-line jobs for consent: assign a schema
 | Transactional email and push are never consent-gated | `communications/cmd/communications/internal/usecases/sendmail/mailmanager.go:L320-L326` |
 | Marketing versus transactional is declared by the sender (`is_marketing`); nothing classifies content | `communications/vendor/github.com/glofoxinc/message-libs-go/messages/communications/sendEmailV1.go:L32-L60`, `communications/vendor/github.com/glofoxinc/message-libs-go/messages/communications/sendSMSV1.go:L28` (PARTIALLY VERIFIED: schemas read, no classifier found) |
 | Push marketing consent defaults to on in the default schema | `communications/cmd/communications/internal/model/consent_schema.go:L63-L108` |
-| Frequency caps, per-topic preferences | Not found by a search of the first five repositories, repeated on 18 December in `users`, `auth-v2`, `member-aggregate`, `notifier-pusher` and the login package of `glofox` |
-| Quiet hours | Not part of consent. `automations` can hold an instant event trigger outside 09:00 to 20:00 location time; see [23](23-automations-send-decisions.md) |
+| Frequency caps, per-topic preferences | Not found by a search of `communications`, `automations`, the Core API, `horus` and `gopkg`, repeated in `users`, `auth-v2`, `member-aggregate`, `notifier-pusher` and the login package of `glofox` |
+| Quiet hours | Not part of consent. `automations` can hold an instant event trigger outside 09:00 to 20:00 location time; see [16](16-automations-send-decisions.md) |
 | Consent expiry or re-confirmation | Not found in the analysed repositories |
 | Country-to-schema mapping is hardcoded | `communications/cmd/communications/internal/usecases/consent/service.go:L132-L139` |
-| The wording a member accepts for SMS marketing is a free text per location, kept apart from the consent record. It may be empty, and nothing links a consent record to the version of the text that was shown (second pass, 18 Dec) | `api/app/Model/TermsCondition.php:L79-L92`, `api/app/Glofox/Response/Transformers/WaiversTransformer.php:L43-L45`; [33](33-forms-deep-dive.md), section B.2 |
-| The phone-call channel is recorded and never read. Nothing places calls, and a call that staff log on a lead is not checked against it (second pass, 18 Dec) | `api/app/Glofox/Domain/Interactions/Http/InteractionsController.php:L132-L201`; [31](31-voice-deep-dive.md) |
-| An event for a user created in a third-party CRM carries consent. No consumer of it was found in the analysed repositories, so how such consent reaches a member record is unknown (second pass, 18 Dec) | `communications/vendor/github.com/glofoxinc/message-libs-go/messages/crmintegrations/crmIntegrationUserCreatedV1.go:L9-L49`; [33](33-forms-deep-dive.md), section B.7 |
+| The wording a member accepts for SMS marketing is a free text per location, kept apart from the consent record. It may be empty, and nothing links a consent record to the version of the text that was shown | `api/app/Model/TermsCondition.php:L79-L92`, `api/app/Glofox/Response/Transformers/WaiversTransformer.php:L43-L45`; [13](13-forms-deep-dive.md), section B.2 |
+| The phone-call channel is recorded and never read. Nothing places calls, and a call that staff log on a lead is not checked against it | `api/app/Glofox/Domain/Interactions/Http/InteractionsController.php:L132-L201`; [11](11-voice-deep-dive.md) |
+| An event for a user created in a third-party CRM carries consent. No consumer of it was found in the analysed repositories, so how such consent reaches a member record is unknown | `communications/vendor/github.com/glofoxinc/message-libs-go/messages/crmintegrations/crmIntegrationUserCreatedV1.go:L9-L49`; [13](13-forms-deep-dive.md), section B.7 |
 
 ## IPS Part C answers for consent management
 
@@ -335,5 +333,5 @@ The `communications` binary ships command-line jobs for consent: assign a schema
 | Where stored and synced | Core DB member record (boolean per channel) and Communications DB (`user_consents`, history, schemas). Core API calls `communications` synchronously on write; `communications` sends commands back to the Core API for bulk changes. A third, read-only copy of the marketing flags is queried by `member-aggregate` for audiences; how it is filled is not in the analysed repositories. |
 | Transactional or marketing | Both purposes exist. Whether transactional needs consent depends on channel, schema and, for SMS, the sender type. |
 | Proof and audit | History rows with IP addresses, updated-by and source, only for locations on a non-default schema. Consent wording is stored in the schema. |
-| Integrator compatibility | PARTIALLY VERIFIED. A v2 request format is mapped to v3. External integrator endpoints were not traced. Outbound: partners that subscribed receive `CONSENT_UPDATED` through `notifier-pusher`, and GymSales receives the member record on that event. Inbound: a mailing-list provider's webhook, and a bulk sync, write email consent from the provider's status. See section C.5 and [26](26-notifier-pusher-and-horus-sms.md). |
+| Integrator compatibility | PARTIALLY VERIFIED. A v2 request format is mapped to v3. External integrator endpoints were not traced. Outbound: partners that subscribed receive `CONSENT_UPDATED` through `notifier-pusher`, and GymSales receives the member record on that event. Inbound: a mailing-list provider's webhook, and a bulk sync, write email consent from the provider's status. See section C.5 and [17](17-notifier-pusher-and-horus-sms.md). |
 | How consent is checked at send time | Differently per sender; see C.2. |

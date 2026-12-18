@@ -1,10 +1,6 @@
-# 19 — Evidence index
+# 32 — Evidence index
 
 A central list of the findings that matter most, each tied to one primary source. The deep dives carry many more references; this index is the short list to check first.
-
-*Extended on 18 December 2026 with the records for the repositories added that day: infrastructure, gateways, the older SMS path and `notifier-pusher`, the mailing-list link, the users and auth services, audiences, the GymSales side of WhatsApp and the Core API group push. Ten earlier records were updated where an added repository answered their stated limitation.*
-
-*Extended again on 18 December 2026, in a second pass, with 23 records for in-app, chat, voice, video and form-related communication. They have the prefix J and are discussed in the deep dives [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md), one for each of those areas.*
 
 ## How to read an entry
 
@@ -49,40 +45,40 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | ID | Area | Finding | Confidence | Discussed in |
 |---|---|---|---|---|
 | A-01 | Architecture | Every send runs through an SQS consumer in `communications` | CONFIRMED | [02](02-overall-architecture.md) |
-| A-02 | Architecture | Queue names and event names come from a generated contract library | CONFIRMED | [15](15-cross-repository-dependencies.md) |
+| A-02 | Architecture | Queue names and event names come from a generated contract library | CONFIRMED | [28](28-cross-repository-dependencies.md) |
 | A-03 | Architecture | The API and all consumers are one binary; consumers start when a runtime flag is on | CONFIRMED | [02](02-overall-architecture.md) |
-| A-04 | Architecture | The API deployment also has consumers enabled in the platform environment | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| A-05 | Architecture | `communications` opens three MongoDB databases, including the monolith's | CONFIRMED | [11](11-data-storage-and-models.md) |
+| A-04 | Architecture | The API deployment also has consumers enabled in the platform environment | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| A-05 | Architecture | `communications` opens three MongoDB databases, including the monolith's | CONFIRMED | [22](22-data-storage-and-models.md) |
 | A-06 | Architecture | Staff send endpoints publish commands; they do not call a provider | CONFIRMED | [03](03-sms-deep-dive.md) |
 | S-01 | SMS | One function orchestrates an SMS send | CONFIRMED | [03](03-sms-deep-dive.md) |
 | S-02 | SMS | Credits are debited with an atomic conditional update | CONFIRMED | [03](03-sms-deep-dive.md) |
-| S-03 | SMS | The Twilio sender is chosen from the location's configuration | CONFIRMED | [09](09-provider-integrations.md) |
-| S-04 | SMS | An SMS can be sent twice after a late failure | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| S-05 | SMS | Twilio signature validation is enforced only when the environment is named `platform` | CONFIRMED | [14](14-security-and-compliance.md) |
-| S-06 | SMS | Reply keywords change SMS consent | CONFIRMED | [08](08-communication-preferences.md) |
+| S-03 | SMS | The Twilio sender is chosen from the location's configuration | CONFIRMED | [20](20-provider-integrations.md) |
+| S-04 | SMS | An SMS can be sent twice after a late failure | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| S-05 | SMS | Twilio signature validation is enforced only when the environment is named `platform` | CONFIRMED | [27](27-security-and-compliance.md) |
+| S-06 | SMS | Reply keywords change SMS consent | CONFIRMED | [14](14-communication-preferences.md) |
 | S-07 | SMS | Provisioning creates a Twilio sub-account and messaging services per location | CONFIRMED | [03](03-sms-deep-dive.md) |
 | S-08 | SMS | Horus has a second SMS send path that publishes an event instead of calling Twilio | PARTIALLY VERIFIED | [03](03-sms-deep-dive.md) |
-| S-09 | SMS | Desk carries its own Twilio client | CONFIRMED | [09](09-provider-integrations.md) |
-| S-10 | SMS | One corporate group's shared Twilio set-up is written into code | CONFIRMED | [10](10-tenant-configuration.md) |
+| S-09 | SMS | Desk carries its own Twilio client | CONFIRMED | [20](20-provider-integrations.md) |
+| S-10 | SMS | One corporate group's shared Twilio set-up is written into code | CONFIRMED | [21](21-tenant-configuration.md) |
 | S-11 | SMS | Horus refunds credits when a caller reports a failed message | CONFIRMED | [03](03-sms-deep-dive.md) |
 | M-01 | Email | One handler orchestrates an email send | CONFIRMED | [04](04-email-deep-dive.md) |
 | M-02 | Email | Email consent is read from the Core API member record | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | M-03 | Email | The SendGrid sub-user is chosen by environment, sender type and corporate ID | CONFIRMED | [04](04-email-deep-dive.md) |
-| M-04 | Email | SendGrid is called with a plain HTTPS request and no retry | CONFIRMED | [09](09-provider-integrations.md) |
-| M-05 | Email | The email send API returns success even when a command could not be published | CONFIRMED | [12](12-reliability-and-error-handling.md) |
+| M-04 | Email | SendGrid is called with a plain HTTPS request and no retry | CONFIRMED | [20](20-provider-integrations.md) |
+| M-05 | Email | The email send API returns success even when a command could not be published | CONFIRMED | [25](25-reliability-and-error-handling.md) |
 | M-06 | Email | Delivery events are processed only for campaign email in the same environment | CONFIRMED | [04](04-email-deep-dive.md) |
-| M-07 | Email | SendGrid event batches are verified against several public keys | CONFIRMED | [14](14-security-and-compliance.md) |
+| M-07 | Email | SendGrid event batches are verified against several public keys | CONFIRMED | [27](27-security-and-compliance.md) |
 | M-08 | Email | The reports service stores events once per event ID | CONFIRMED | [04](04-email-deep-dive.md) |
 | M-09 | Email | The Core API falls back to direct SMTP when publishing fails | CONFIRMED | [04](04-email-deep-dive.md) |
-| M-10 | Email | Custom sending domains are constants in source | CONFIRMED | [10](10-tenant-configuration.md) |
-| M-11 | Email | Unsubscribe headers are added only to marketing email | CONFIRMED | [08](08-communication-preferences.md) |
+| M-10 | Email | Custom sending domains are constants in source | CONFIRMED | [21](21-tenant-configuration.md) |
+| M-11 | Email | Unsubscribe headers are added only to marketing email | CONFIRMED | [14](14-communication-preferences.md) |
 | P-01 | Push | `communications` decides push eligibility and emits an event | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
 | P-02 | Push | Marketing push needs either of two flags | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | P-03 | Push | A separate service delivers to FCM and APNs | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
 | P-04 | Push | The platform is inferred from token length | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
-| P-05 | Push | Provider errors are logged and not retried | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| P-06 | Push | The whole push event is written to the log | CONFIRMED | [14](14-security-and-compliance.md) |
-| P-07 | Push | The delivery-log route has no authentication middleware | CONFIRMED | [14](14-security-and-compliance.md) |
+| P-05 | Push | Provider errors are logged and not retried | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| P-06 | Push | The whole push event is written to the log | CONFIRMED | [27](27-security-and-compliance.md) |
+| P-07 | Push | The delivery-log route has no authentication middleware | CONFIRMED | [27](27-security-and-compliance.md) |
 | P-08 | Push | Device registration only publishes an event | PARTIALLY VERIFIED | [05](05-push-notifications-deep-dive.md) |
 | P-09 | Push | The APNs certificate is chosen by namespace, then by bundle | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
 | P-10 | Push | The Core API group message applies the same consent rule and the same bypass flag as the newer handler | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
@@ -90,10 +86,10 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | W-01 | WhatsApp | WhatsApp is sent through the GymSales HTTP API | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-02 | WhatsApp | One function orchestrates a WhatsApp send with soft skips | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-03 | WhatsApp | A monthly allowance is reserved before each send | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
-| W-04 | WhatsApp | The idempotency key is new for each handler run | CONFIRMED | [12](12-reliability-and-error-handling.md) |
+| W-04 | WhatsApp | The idempotency key is new for each handler run | CONFIRMED | [25](25-reliability-and-error-handling.md) |
 | W-05 | WhatsApp | The session window is reported by Glofox, not enforced by it | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
-| W-06 | WhatsApp | The inbound webhook is verified with an HMAC and a freshness window | CONFIRMED | [14](14-security-and-compliance.md) |
-| W-07 | WhatsApp | No code writes allowance records | CONFIRMED | [10](10-tenant-configuration.md) |
+| W-06 | WhatsApp | The inbound webhook is verified with an HMAC and a freshness window | CONFIRMED | [27](27-security-and-compliance.md) |
+| W-07 | WhatsApp | No code writes allowance records | CONFIRMED | [21](21-tenant-configuration.md) |
 | C-01 | Consent | Consent is modelled as channel by purpose | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | C-02 | Consent | A default schema applies when a location has none | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | C-03 | Consent | The schema for a new location is chosen by country in code | CONFIRMED | [07](07-consent-management-deep-dive.md) |
@@ -103,143 +99,143 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | C-07 | Consent | The requester rule in `communications` runs only when a request is flagged for it | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | C-07b | Consent | Only tests set the permission-validation flag to true | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | C-08 | Consent | The Core API resolves consent through `communications` before storing its own flag | CONFIRMED | [07](07-consent-management-deep-dive.md) |
-| C-09 | Consent | A failed consent update is swallowed in the Core API | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| C-10 | Consent | The older consent format trusts a request header to identify provider callbacks | CONFIRMED | [14](14-security-and-compliance.md) |
+| C-09 | Consent | A failed consent update is swallowed in the Core API | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| C-10 | Consent | The older consent format trusts a request header to identify provider callbacks | CONFIRMED | [27](27-security-and-compliance.md) |
 | C-11 | Consent | `automations` refuses to send when the consent check fails | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | C-12 | Consent | A schema change triggers a bulk job over the location's members | CONFIRMED | [07](07-consent-management-deep-dive.md) |
-| F-01 | Preferences | An unsubscribe link shows a confirmation page only when a flag is on or unreadable | CONFIRMED | [08](08-communication-preferences.md) |
-| F-02 | Preferences | The unsubscribe signature covers only the user ID | CONFIRMED | [14](14-security-and-compliance.md) |
-| F-03 | Preferences | The `automations` unsubscribe link acts on GET | CONFIRMED | [08](08-communication-preferences.md) |
-| F-04 | Preferences | The older Core API Twilio webhook is authorised by a query-string secret | CONFIRMED | [08](08-communication-preferences.md) |
-| T-01 | Tenancy | Public APIs check the location in the request against the caller's token | CONFIRMED | [10](10-tenant-configuration.md) |
-| T-02 | Tenancy | Eight feature flags change communication behaviour per location | CONFIRMED | [10](10-tenant-configuration.md) |
-| T-03 | Tenancy | Mixed SMS senders are limited to named corporate groups | CONFIRMED | [10](10-tenant-configuration.md) |
-| T-04 | Tenancy | Server-level JWT verification is off in the platform environment | CONFIRMED | [14](14-security-and-compliance.md) |
-| D-01 | Data | Each SMS attempt is stored with recipient phone and message body | CONFIRMED | [11](11-data-storage-and-models.md) |
-| D-02 | Data | The Twilio sub-account auth token is stored with the location's SMS configuration | CONFIRMED | [14](14-security-and-compliance.md) |
-| D-03 | Data | Email events are stored in two MySQL tables | CONFIRMED | [11](11-data-storage-and-models.md) |
-| D-04 | Data | Personal data in email context is decrypted before storage | CONFIRMED | [14](14-security-and-compliance.md) |
-| D-05 | Data | The push feed is said to expire after 14 days | PARTIALLY VERIFIED | [11](11-data-storage-and-models.md) |
-| D-06 | Data | Consent history records IP addresses, actor and source | CONFIRMED | [11](11-data-storage-and-models.md) |
-| R-01 | Reliability | A handler error returns the command to the queue; success deletes it | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| R-02 | Reliability | Consumers read ten messages with a 120-second visibility, and use the same value after a failure | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| R-03 | Reliability | A queue allows two receives by default; the next failure moves the message to a dead-letter queue | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| R-04 | Reliability | The push consumer changes visibility only for a typed retryable error | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| R-05 | Reliability | A priority email consumer exists; no publisher of priority email was found | PARTIALLY VERIFIED | [17](17-unknowns-and-gaps.md) |
-| X-01 | Security | Internal routes share one API key | CONFIRMED | [14](14-security-and-compliance.md) |
-| X-02 | Security | Recipient phone and message text are attached to traces | CONFIRMED | [14](14-security-and-compliance.md) |
-| X-03 | Security | A staff record is dumped to the log | CONFIRMED | [14](14-security-and-compliance.md) |
-| X-04 | Security | The push event carries an auth key that the consumer never checks | CONFIRMED | [14](14-security-and-compliance.md) |
-| X-05 | Security | Provider account identifiers are present in source | CONFIRMED | [14](14-security-and-compliance.md) |
-| K-01 | Cross-repository | `automations` publishes commands with event names it defines itself | CONFIRMED | [15](15-cross-repository-dependencies.md) |
-| K-02 | Cross-repository | The Core API calls internal `communications` routes | CONFIRMED | [15](15-cross-repository-dependencies.md) |
-| K-03 | Cross-repository | Horus calls internal `communications` routes | CONFIRMED | [15](15-cross-repository-dependencies.md) |
-| K-04 | Cross-repository | Desk proxies SMS configuration requests to `communications` | CONFIRMED | [15](15-cross-repository-dependencies.md) |
-| K-05 | Cross-repository | A `notifier-pusher` service consumes many platform events | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| K-06 | Cross-repository | One GitHub team owns the `communications` repository | CONFIRMED | [17](17-unknowns-and-gaps.md) |
-| O-01 | Other capabilities | In-app announcements are served by `communications` from the monolith's collection | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
-| O-02 | Other capabilities | Content moderation is an internal route backed by Azure OpenAI | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
-| L-01 | Templates | Transactional email templates have defaults and per-location overrides | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
-| L-02 | Templates | Automation email templates are stored by `automations` | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
-| L-03 | Templates | `automations` and `communications` keep separate token lists | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
-| U-01 | Automation decisions | Quiet hours exist for instant event triggers in `automations` | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-02 | Automation decisions | A held trigger is stored and run the next morning | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-03 | Automation decisions | Payment-failed triggers must use quiet hours | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-04 | Automation decisions | A workflow action is skipped when the trigger already messaged the recipient | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-05 | Automation decisions | A campaign action is skipped when the campaign message already reached the recipient | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-06 | Automation decisions | How far back an earlier send counts depends on the target type | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-07 | Automation decisions | The execution record is written after the send, and a failure to write it is swallowed | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-08 | Automation decisions | A workflow trigger run is cancelled above a recipient limit | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-09 | Automation decisions | Recipient limits are platform-wide settings | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-10 | Automation decisions | Campaign audiences come from the `member-aggregate` service | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-11 | Automation decisions | `member-aggregate` is called over HTTP, filtered by audience ID | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-12 | Automation decisions | An enterprise campaign becomes one campaign per location | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-13 | Automation decisions | Scheduled campaign messages are picked up every two minutes | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-14 | Automation decisions | A failing listener rethrows so that the queue delivers the message again | CONFIRMED | [23](23-automations-send-decisions.md) |
-| U-15 | Automation decisions | A dead-letter-queue triage tool exists in `automations` | PARTIALLY VERIFIED | [23](23-automations-send-decisions.md) |
+| F-01 | Preferences | An unsubscribe link shows a confirmation page only when a flag is on or unreadable | CONFIRMED | [14](14-communication-preferences.md) |
+| F-02 | Preferences | The unsubscribe signature covers only the user ID | CONFIRMED | [27](27-security-and-compliance.md) |
+| F-03 | Preferences | The `automations` unsubscribe link acts on GET | CONFIRMED | [14](14-communication-preferences.md) |
+| F-04 | Preferences | The older Core API Twilio webhook is authorised by a query-string secret | CONFIRMED | [14](14-communication-preferences.md) |
+| T-01 | Tenancy | Public APIs check the location in the request against the caller's token | CONFIRMED | [21](21-tenant-configuration.md) |
+| T-02 | Tenancy | Eight feature flags change communication behaviour per location | CONFIRMED | [21](21-tenant-configuration.md) |
+| T-03 | Tenancy | Mixed SMS senders are limited to named corporate groups | CONFIRMED | [21](21-tenant-configuration.md) |
+| T-04 | Tenancy | Server-level JWT verification is off in the platform environment | CONFIRMED | [27](27-security-and-compliance.md) |
+| D-01 | Data | Each SMS attempt is stored with recipient phone and message body | CONFIRMED | [22](22-data-storage-and-models.md) |
+| D-02 | Data | The Twilio sub-account auth token is stored with the location's SMS configuration | CONFIRMED | [27](27-security-and-compliance.md) |
+| D-03 | Data | Email events are stored in two MySQL tables | CONFIRMED | [22](22-data-storage-and-models.md) |
+| D-04 | Data | Personal data in email context is decrypted before storage | CONFIRMED | [27](27-security-and-compliance.md) |
+| D-05 | Data | The push feed is said to expire after 14 days | PARTIALLY VERIFIED | [22](22-data-storage-and-models.md) |
+| D-06 | Data | Consent history records IP addresses, actor and source | CONFIRMED | [22](22-data-storage-and-models.md) |
+| R-01 | Reliability | A handler error returns the command to the queue; success deletes it | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| R-02 | Reliability | Consumers read ten messages with a 120-second visibility, and use the same value after a failure | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| R-03 | Reliability | A queue allows two receives by default; the next failure moves the message to a dead-letter queue | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| R-04 | Reliability | The push consumer changes visibility only for a typed retryable error | CONFIRMED | [25](25-reliability-and-error-handling.md) |
+| R-05 | Reliability | A priority email consumer exists; no publisher of priority email was found | PARTIALLY VERIFIED | [30](30-unknowns-and-gaps.md) |
+| X-01 | Security | Internal routes share one API key | CONFIRMED | [27](27-security-and-compliance.md) |
+| X-02 | Security | Recipient phone and message text are attached to traces | CONFIRMED | [27](27-security-and-compliance.md) |
+| X-03 | Security | A staff record is dumped to the log | CONFIRMED | [27](27-security-and-compliance.md) |
+| X-04 | Security | The push event carries an auth key that the consumer never checks | CONFIRMED | [27](27-security-and-compliance.md) |
+| X-05 | Security | Provider account identifiers are present in source | CONFIRMED | [27](27-security-and-compliance.md) |
+| K-01 | Cross-repository | `automations` publishes commands with event names it defines itself | CONFIRMED | [28](28-cross-repository-dependencies.md) |
+| K-02 | Cross-repository | The Core API calls internal `communications` routes | CONFIRMED | [28](28-cross-repository-dependencies.md) |
+| K-03 | Cross-repository | Horus calls internal `communications` routes | CONFIRMED | [28](28-cross-repository-dependencies.md) |
+| K-04 | Cross-repository | Desk proxies SMS configuration requests to `communications` | CONFIRMED | [28](28-cross-repository-dependencies.md) |
+| K-05 | Cross-repository | A `notifier-pusher` service consumes many platform events | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| K-06 | Cross-repository | One GitHub team owns the `communications` repository | CONFIRMED | [30](30-unknowns-and-gaps.md) |
+| O-01 | Other capabilities | In-app announcements are served by `communications` from the monolith's collection | CONFIRMED | [15](15-announcements-and-supporting-capabilities.md) |
+| O-02 | Other capabilities | Content moderation is an internal route backed by Azure OpenAI | CONFIRMED | [15](15-announcements-and-supporting-capabilities.md) |
+| L-01 | Templates | Transactional email templates have defaults and per-location overrides | CONFIRMED | [08](08-communication-templates-deep-dive.md) |
+| L-02 | Templates | Automation email templates are stored by `automations` | CONFIRMED | [08](08-communication-templates-deep-dive.md) |
+| L-03 | Templates | `automations` and `communications` keep separate token lists | CONFIRMED | [08](08-communication-templates-deep-dive.md) |
+| U-01 | Automation decisions | Quiet hours exist for instant event triggers in `automations` | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-02 | Automation decisions | A held trigger is stored and run the next morning | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-03 | Automation decisions | Payment-failed triggers must use quiet hours | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-04 | Automation decisions | A workflow action is skipped when the trigger already messaged the recipient | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-05 | Automation decisions | A campaign action is skipped when the campaign message already reached the recipient | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-06 | Automation decisions | How far back an earlier send counts depends on the target type | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-07 | Automation decisions | The execution record is written after the send, and a failure to write it is swallowed | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-08 | Automation decisions | A workflow trigger run is cancelled above a recipient limit | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-09 | Automation decisions | Recipient limits are platform-wide settings | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-10 | Automation decisions | Campaign audiences come from the `member-aggregate` service | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-11 | Automation decisions | `member-aggregate` is called over HTTP, filtered by audience ID | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-12 | Automation decisions | An enterprise campaign becomes one campaign per location | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-13 | Automation decisions | Scheduled campaign messages are picked up every two minutes | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-14 | Automation decisions | A failing listener rethrows so that the queue delivers the message again | CONFIRMED | [16](16-automations-send-decisions.md) |
+| U-15 | Automation decisions | A dead-letter-queue triage tool exists in `automations` | PARTIALLY VERIFIED | [16](16-automations-send-decisions.md) |
 | V-01 | Core API transactional | The Core API registers listeners that send transactional mail on business events | CONFIRMED | [04](04-email-deep-dive.md) |
 | V-02 | Core API transactional | The Core API has 22 transactional message identifiers | CONFIRMED | [04](04-email-deep-dive.md) |
 | V-03 | Core API transactional | Password-reset mail is started by the Core API and sent as system mail | CONFIRMED | [04](04-email-deep-dive.md) |
-| V-04 | Core API transactional | Core API transactional mail is rendered in the location's language | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
+| V-04 | Core API transactional | Core API transactional mail is rendered in the location's language | CONFIRMED | [08](08-communication-templates-deep-dive.md) |
 | V-05 | Core API transactional | Bank-account notices go to the location's administrators | CONFIRMED | [04](04-email-deep-dive.md) |
-| I-01 | Infrastructure | Each `communications` queue is subscribed to a topic with a filter on the event name | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-02 | Infrastructure | A dead-letter queue is created for every queue and keeps messages for 14 days | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-03 | Infrastructure | The priority email queue accepts only commands whose attribute `message_group` is `high-priority` | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-04 | Infrastructure | The priority email queue is created in production | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-05 | Infrastructure | Production sends a copy of topic messages to an HTTP endpoint through a delivery stream | PARTIALLY VERIFIED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-06 | Infrastructure | The attachment bucket expires every object after seven days | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-07 | Infrastructure | The reporting database has storage encryption switched on and is not publicly reachable | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-08 | Infrastructure | A queue alarm fires on the age of the oldest message | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
-| I-09 | Infrastructure | Alarms for the WhatsApp, email-to-address and new-member queues | NOT FOUND | [24](24-messaging-infrastructure-and-alerting.md) |
-| G-01 | Gateways | The public gateway forwards `/communications/v1` and `/communications/v2` to the service | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| G-02 | Gateways | The routing gateways check only a header that proves the call came through the front door | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| G-03 | Gateways | In production the member consent path and the webhook path go to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| G-04 | Gateways | In production the transactional template paths go to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| G-05 | Gateways | In production the staff group-push path goes to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| G-06 | Gateways | In production the registration path goes to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
-| H-01 | Older SMS path and notifier-pusher | `notifier-pusher` is one code base started as several runtimes | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-02 | Older SMS path and notifier-pusher | The Twilio runtime sends the SMS of the Horus path through Twilio Notify | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-03 | Older SMS path and notifier-pusher | The Twilio task reads the location's SMS configuration from an internal `communications` route | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-04 | Older SMS path and notifier-pusher | A failed Twilio call on this path is reported to Horus and not retried | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-05 | Older SMS path and notifier-pusher | The internal SMS configuration answer includes the location's Twilio auth token | CONFIRMED | [14](14-security-and-compliance.md) |
-| H-06 | Older SMS path and notifier-pusher | Triage re-publishes an event once per integration, with the integration name as a label | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-07 | Older SMS path and notifier-pusher | The push event is only forwarded to partner webhooks; no task sends a push | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-08 | Older SMS path and notifier-pusher | Member records are posted to GymSales on member, membership and consent events | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| H-09 | Older SMS path and notifier-pusher | Two containers of the Twilio runtime are configured for production | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| Z-01 | Mailing-list link | `notifier-pusher` registers a webhook for subscribe and unsubscribe events at the mailing-list provider | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| I-01 | Infrastructure | Each `communications` queue is subscribed to a topic with a filter on the event name | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-02 | Infrastructure | A dead-letter queue is created for every queue and keeps messages for 14 days | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-03 | Infrastructure | The priority email queue accepts only commands whose attribute `message_group` is `high-priority` | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-04 | Infrastructure | The priority email queue is created in production | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-05 | Infrastructure | Production sends a copy of topic messages to an HTTP endpoint through a delivery stream | PARTIALLY VERIFIED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-06 | Infrastructure | The attachment bucket expires every object after seven days | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-07 | Infrastructure | The reporting database has storage encryption switched on and is not publicly reachable | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-08 | Infrastructure | A queue alarm fires on the age of the oldest message | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
+| I-09 | Infrastructure | Alarms for the WhatsApp, email-to-address and new-member queues | NOT FOUND | [23](23-messaging-infrastructure-and-alerting.md) |
+| G-01 | Gateways | The public gateway forwards `/communications/v1` and `/communications/v2` to the service | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| G-02 | Gateways | The routing gateways check only a header that proves the call came through the front door | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| G-03 | Gateways | In production the member consent path and the webhook path go to the Core API | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| G-04 | Gateways | In production the transactional template paths go to the Core API | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| G-05 | Gateways | In production the staff group-push path goes to the Core API | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| G-06 | Gateways | In production the registration path goes to the Core API | CONFIRMED | [24](24-gateway-routing-and-exposure.md) |
+| H-01 | Older SMS path and notifier-pusher | `notifier-pusher` is one code base started as several runtimes | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-02 | Older SMS path and notifier-pusher | The Twilio runtime sends the SMS of the Horus path through Twilio Notify | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-03 | Older SMS path and notifier-pusher | The Twilio task reads the location's SMS configuration from an internal `communications` route | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-04 | Older SMS path and notifier-pusher | A failed Twilio call on this path is reported to Horus and not retried | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-05 | Older SMS path and notifier-pusher | The internal SMS configuration answer includes the location's Twilio auth token | CONFIRMED | [27](27-security-and-compliance.md) |
+| H-06 | Older SMS path and notifier-pusher | Triage re-publishes an event once per integration, with the integration name as a label | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-07 | Older SMS path and notifier-pusher | The push event is only forwarded to partner webhooks; no task sends a push | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-08 | Older SMS path and notifier-pusher | Member records are posted to GymSales on member, membership and consent events | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| H-09 | Older SMS path and notifier-pusher | Two containers of the Twilio runtime are configured for production | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| Z-01 | Mailing-list link | `notifier-pusher` registers a webhook for subscribe and unsubscribe events at the mailing-list provider | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
 | Z-02 | Mailing-list link | The Core API webhook sets a member's email consent from the provider's event | CONFIRMED | [07](07-consent-management-deep-dive.md) |
-| Z-03 | Mailing-list link | The webhook accepts a signature, or a shared secret in the address when the list has no signing secret | CONFIRMED | [14](14-security-and-compliance.md) |
-| Z-04 | Mailing-list link | A bulk sync can write email consent from the list's status | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
-| B-01 | Users and auth services | The `users` consumer stores one device per member and the newest registration wins | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-02 | Users and auth services | `users` requests the password-reset email as a template-by-identifier command | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-03 | Users and auth services | At most ten password-reset requests per member in 24 hours | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-04 | Users and auth services | Registration in `users` saves the member even when the consent sync to `communications` fails | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-05 | Users and auth services | `users` publishes `NEW_MEMBER_ADDED`, and a failed publish is only logged | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-06 | Users and auth services | `auth-v2` publishes sign-in codes with a high-priority attribute | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| B-07 | Users and auth services | The sign-in code email is built inside `auth-v2`, outside the template system | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
-| Q-01 | Audiences | An audience is a saved set of filters and has no consent field | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| Q-02 | Audiences | `member-aggregate` resolves an audience by fetching its filters and running one query | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
-| Q-03 | Audiences | The audience query runs through an analytics query engine against a copy of member data | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| Z-03 | Mailing-list link | The webhook accepts a signature, or a shared secret in the address when the list has no signing secret | CONFIRMED | [27](27-security-and-compliance.md) |
+| Z-04 | Mailing-list link | A bulk sync can write email consent from the list's status | CONFIRMED | [17](17-notifier-pusher-and-horus-sms.md) |
+| B-01 | Users and auth services | The `users` consumer stores one device per member and the newest registration wins | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-02 | Users and auth services | `users` requests the password-reset email as a template-by-identifier command | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-03 | Users and auth services | At most ten password-reset requests per member in 24 hours | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-04 | Users and auth services | Registration in `users` saves the member even when the consent sync to `communications` fails | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-05 | Users and auth services | `users` publishes `NEW_MEMBER_ADDED`, and a failed publish is only logged | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-06 | Users and auth services | `auth-v2` publishes sign-in codes with a high-priority attribute | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| B-07 | Users and auth services | The sign-in code email is built inside `auth-v2`, outside the template system | CONFIRMED | [08](08-communication-templates-deep-dive.md) |
+| Q-01 | Audiences | An audience is a saved set of filters and has no consent field | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| Q-02 | Audiences | `member-aggregate` resolves an audience by fetching its filters and running one query | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
+| Q-03 | Audiences | The audience query runs through an analytics query engine against a copy of member data | CONFIRMED | [18](18-users-auth-and-audience-services.md) |
 | Q-04 | Audiences | The reachable count treats a missing consent record as consent | CONFIRMED | [07](07-consent-management-deep-dive.md) |
-| Q-05 | Audiences | Each page of an audience is a separate query with an offset and a limit | CONFIRMED | [23](23-automations-send-decisions.md) |
-| Y-01 | GymSales side of WhatsApp | The partner API that Glofox calls is protected by a bearer token | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-02 | GymSales side of WhatsApp | GymSales sends WhatsApp messages through Twilio | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-03 | GymSales side of WhatsApp | Free text is rejected unless the recipient wrote in the last 24 hours | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-04 | GymSales side of WhatsApp | GymSales sends a consent notice before the first message to a recipient | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-05 | GymSales side of WhatsApp | Template approval is a field that an administrator sets | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-06 | GymSales side of WhatsApp | Twilio callbacks are accepted without a signature check | CONFIRMED | [14](14-security-and-compliance.md) |
-| Y-07 | GymSales side of WhatsApp | A delivery status is offered to Glofox only behind a per-company switch | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-08 | GymSales side of WhatsApp | A route in `communications` that receives a GymSales delivery status | NOT FOUND | [28](28-gymsales-side-of-whatsapp.md) |
-| Y-09 | GymSales side of WhatsApp | WhatsApp message text is stored in a GymSales table | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
-| J-01 | In-app | The Core API serves the member's notification list and leaves out marketing entries for a member who has not opted in | CONFIRMED | [29](29-in-app-deep-dive.md) |
-| J-02 | In-app | An automation action can create a task for staff instead of sending a message | CONFIRMED | [29](29-in-app-deep-dive.md) |
-| J-03 | In-app | The task is posted to a task-management service whose code was not provided | PARTIALLY VERIFIED | [29](29-in-app-deep-dive.md) |
-| J-04 | Chat | The support-tool sync in `notifier-pusher` sends staff and skips members | CONFIRMED | [30](30-chat-deep-dive.md) |
-| J-05 | Chat | A live chat, chat widget, chat between members or chatbot | NOT FOUND | [30](30-chat-deep-dive.md) |
-| J-06 | Voice | Staff can record a phone call on a lead: two of fifteen interaction types are calls | CONFIRMED | [31](31-voice-deep-dive.md) |
-| J-07 | Voice | Code that places, receives, records or measures a phone call | NOT FOUND | [31](31-voice-deep-dive.md) |
-| J-08 | Video | A booking for an online class gets a confirmation template that carries a join link | CONFIRMED | [32](32-video-deep-dive.md) |
-| J-09 | Video | The join link is protected by a hash that has no expiry and no random part | CONFIRMED | [14](14-security-and-compliance.md) |
-| J-10 | Video | A live class link service exists as a topic, a queue, a function and a gateway | PARTIALLY VERIFIED | [32](32-video-deep-dive.md) |
-| J-21 | Video | A video on an announcement must be a YouTube address | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
-| J-23 | Video | A debug log line writes the text that is hashed for a join link, shared secret included | CONFIRMED | [14](14-security-and-compliance.md) |
-| J-11 | Forms | The agreements service sends a document at the provider with the provider's own emails switched off | CONFIRMED | [33](33-forms-deep-dive.md) |
-| J-12 | Forms | The provider email setting is false in the production stage file | CONFIRMED | [33](33-forms-deep-dive.md) |
-| J-13 | Forms | The link in a signature email is a public redirect with identifiers and no token | CONFIRMED | [14](14-security-and-compliance.md) |
-| J-14 | Forms | Provider webhooks are verified by the agreements service, after an unverified listener has queued them | CONFIRMED | [33](33-forms-deep-dive.md) |
-| J-15 | Forms | A child's signature request is emailed to the parent when a flag is on for the location | CONFIRMED | [33](33-forms-deep-dive.md) |
+| Q-05 | Audiences | Each page of an audience is a separate query with an offset and a limit | CONFIRMED | [16](16-automations-send-decisions.md) |
+| Y-01 | GymSales side of WhatsApp | The partner API that Glofox calls is protected by a bearer token | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-02 | GymSales side of WhatsApp | GymSales sends WhatsApp messages through Twilio | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-03 | GymSales side of WhatsApp | Free text is rejected unless the recipient wrote in the last 24 hours | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-04 | GymSales side of WhatsApp | GymSales sends a consent notice before the first message to a recipient | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-05 | GymSales side of WhatsApp | Template approval is a field that an administrator sets | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-06 | GymSales side of WhatsApp | Twilio callbacks are accepted without a signature check | CONFIRMED | [27](27-security-and-compliance.md) |
+| Y-07 | GymSales side of WhatsApp | A delivery status is offered to Glofox only behind a per-company switch | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-08 | GymSales side of WhatsApp | A route in `communications` that receives a GymSales delivery status | NOT FOUND | [19](19-gymsales-side-of-whatsapp.md) |
+| Y-09 | GymSales side of WhatsApp | WhatsApp message text is stored in a GymSales table | CONFIRMED | [19](19-gymsales-side-of-whatsapp.md) |
+| J-01 | In-app | The Core API serves the member's notification list and leaves out marketing entries for a member who has not opted in | CONFIRMED | [09](09-in-app-deep-dive.md) |
+| J-02 | In-app | An automation action can create a task for staff instead of sending a message | CONFIRMED | [09](09-in-app-deep-dive.md) |
+| J-03 | In-app | The task is posted to a task-management service whose code was not provided | PARTIALLY VERIFIED | [09](09-in-app-deep-dive.md) |
+| J-04 | Chat | The support-tool sync in `notifier-pusher` sends staff and skips members | CONFIRMED | [10](10-chat-deep-dive.md) |
+| J-05 | Chat | A live chat, chat widget, chat between members or chatbot | NOT FOUND | [10](10-chat-deep-dive.md) |
+| J-06 | Voice | Staff can record a phone call on a lead: two of fifteen interaction types are calls | CONFIRMED | [11](11-voice-deep-dive.md) |
+| J-07 | Voice | Code that places, receives, records or measures a phone call | NOT FOUND | [11](11-voice-deep-dive.md) |
+| J-08 | Video | A booking for an online class gets a confirmation template that carries a join link | CONFIRMED | [12](12-video-deep-dive.md) |
+| J-09 | Video | The join link is protected by a hash that has no expiry and no random part | CONFIRMED | [27](27-security-and-compliance.md) |
+| J-10 | Video | A live class link service exists as a topic, a queue, a function and a gateway | PARTIALLY VERIFIED | [12](12-video-deep-dive.md) |
+| J-21 | Video | A video on an announcement must be a YouTube address | CONFIRMED | [15](15-announcements-and-supporting-capabilities.md) |
+| J-23 | Video | A debug log line writes the text that is hashed for a join link, shared secret included | CONFIRMED | [27](27-security-and-compliance.md) |
+| J-11 | Forms | The agreements service sends a document at the provider with the provider's own emails switched off | CONFIRMED | [13](13-forms-deep-dive.md) |
+| J-12 | Forms | The provider email setting is false in the production stage file | CONFIRMED | [13](13-forms-deep-dive.md) |
+| J-13 | Forms | The link in a signature email is a public redirect with identifiers and no token | CONFIRMED | [27](27-security-and-compliance.md) |
+| J-14 | Forms | Provider webhooks are verified by the agreements service, after an unverified listener has queued them | CONFIRMED | [13](13-forms-deep-dive.md) |
+| J-15 | Forms | A child's signature request is emailed to the parent when a flag is on for the location | CONFIRMED | [13](13-forms-deep-dive.md) |
 | J-16 | Forms | A location keeps a wording for SMS marketing consent as one of its terms texts | CONFIRMED | [07](07-consent-management-deep-dive.md) |
-| J-17 | Forms | A location's registration questions are a free list on the location record | CONFIRMED | [33](33-forms-deep-dive.md) |
-| J-18 | Forms | The bot check for forms is a separate route that no form route requires | PARTIALLY VERIFIED | [14](14-security-and-compliance.md) |
-| J-19 | Forms | A cancellation request produces an email with the location in copy | CONFIRMED | [33](33-forms-deep-dive.md) |
-| J-20 | Forms | The publisher of the two cancellation-request commands | NOT FOUND | [33](33-forms-deep-dive.md) |
-| J-22 | Forms | The agreements queues have alarms for age, depth and dead-letter messages | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| J-17 | Forms | A location's registration questions are a free list on the location record | CONFIRMED | [13](13-forms-deep-dive.md) |
+| J-18 | Forms | The bot check for forms is a separate route that no form route requires | PARTIALLY VERIFIED | [27](27-security-and-compliance.md) |
+| J-19 | Forms | A cancellation request produces an email with the location in copy | CONFIRMED | [13](13-forms-deep-dive.md) |
+| J-20 | Forms | The publisher of the two cancellation-request commands | NOT FOUND | [13](13-forms-deep-dive.md) |
+| J-22 | Forms | The agreements queues have alarms for age, depth and dead-letter messages | CONFIRMED | [23](23-messaging-infrastructure-and-alerting.md) |
 | N-01 | Meeting context | The monolith no longer uses SendGrid directly | CONTEXT ONLY | [00](00-executive-summary.md) |
 | N-02 | Meeting context | WhatsApp reuses another product's integration and may be rebuilt | CONTEXT ONLY | [06](06-whatsapp-deep-dive.md) |
-| N-03 | Meeting context | One Twilio sub-account per location | CONFIRMED | [09](09-provider-integrations.md) |
-| N-04 | Meeting context | A move to one SendGrid account per location has been considered | CONTEXT ONLY | [21](21-ips-template-prefill-glofox.md) |
-| N-05 | Meeting context | Decision records, Confluence pages and Miro boards exist | CONTEXT ONLY | [17](17-unknowns-and-gaps.md) |
-| N-06 | Meeting context | SMS credit billing is manual | CONTEXT ONLY | [21](21-ips-template-prefill-glofox.md) |
+| N-03 | Meeting context | One Twilio sub-account per location | CONFIRMED | [20](20-provider-integrations.md) |
+| N-04 | Meeting context | A move to one SendGrid account per location has been considered | CONTEXT ONLY | [33](33-ips-template-prefill-glofox.md) |
+| N-05 | Meeting context | Decision records, Confluence pages and Miro boards exist | CONTEXT ONLY | [30](30-unknowns-and-gaps.md) |
+| N-06 | Meeting context | SMS credit billing is manual | CONTEXT ONLY | [33](33-ips-template-prefill-glofox.md) |
 
 ## Records
 
@@ -273,7 +269,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Vendored copy at v0.0.362. The generator's own repository was not provided. |
-| Discussed in | [15](15-cross-repository-dependencies.md) |
+| Discussed in | [28](28-cross-repository-dependencies.md) |
 
 **A-03**
 
@@ -303,7 +299,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | A variable file, not observed runtime state. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **A-05**
 
@@ -318,7 +314,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [11](11-data-storage-and-models.md) |
+| Discussed in | [22](22-data-storage-and-models.md) |
 
 **A-06**
 
@@ -380,7 +376,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Which number Twilio picks inside the messaging service is provider behaviour. |
-| Discussed in | [09](09-provider-integrations.md) |
+| Discussed in | [20](20-provider-integrations.md) |
 
 **S-04**
 
@@ -395,7 +391,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Read from control flow; not exercised. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **S-05**
 
@@ -410,7 +406,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **S-06**
 
@@ -425,7 +421,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [08](08-communication-preferences.md) |
+| Discussed in | [14](14-communication-preferences.md) |
 
 **S-07**
 
@@ -454,7 +450,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L77-L92 |
 | Evidence Type | Direct code implementation |
 | Confidence | PARTIALLY VERIFIED |
-| Limitations | The consumer that turns the event into a Twilio call is the Twilio runtime of `notifier-pusher`, read on 18 December 2026; see H-02. |
+| Limitations | The consumer that turns the event into a Twilio call is the Twilio runtime of `notifier-pusher`; see H-02. |
 | Discussed in | [03](03-sms-deep-dive.md) |
 
 **S-09**
@@ -470,7 +466,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | How much of it is still used alongside the `communications` provisioning routes is unknown. |
-| Discussed in | [09](09-provider-integrations.md) |
+| Discussed in | [20](20-provider-integrations.md) |
 
 **S-10**
 
@@ -485,7 +481,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Identifier values are deliberately not reproduced. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 **S-11**
 
@@ -499,7 +495,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L16-L21 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | The caller of the route is the Twilio task of `notifier-pusher`, read on 18 December 2026; see H-04. |
+| Limitations | The caller of the route is the Twilio task of `notifier-pusher`; see H-04. |
 | Discussed in | [03](03-sms-deep-dive.md) |
 
 ### Email
@@ -562,7 +558,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [09](09-provider-integrations.md) |
+| Discussed in | [20](20-provider-integrations.md) |
 
 **M-05**
 
@@ -577,7 +573,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **M-06**
 
@@ -607,7 +603,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A batch whose events are all filtered out returns before this check. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **M-08**
 
@@ -652,7 +648,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Values are not reproduced. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 **M-11**
 
@@ -667,7 +663,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [08](08-communication-preferences.md) |
+| Discussed in | [14](14-communication-preferences.md) |
 
 ### Push
 
@@ -744,7 +740,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **P-06**
 
@@ -759,7 +755,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Log retention and access are not visible in code. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **P-07**
 
@@ -773,8 +769,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L29-L33 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | No gateway route for it exists in the two gateway repositories read on 18 December 2026; see G-01 and G-02. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Limitations | No gateway route for it exists in the two gateway repositories; see G-01 and G-02. |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **P-08**
 
@@ -850,7 +846,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L22-L28 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | The provider behind GymSales is Twilio; see Y-02, read on 18 December 2026 from a separate clone. |
+| Limitations | The provider behind GymSales is Twilio; see Y-02, read from a separate clone. |
 | Discussed in | [06](06-whatsapp-deep-dive.md) |
 
 **W-02**
@@ -896,7 +892,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | How GymSales treats repeated content with different keys is unknown. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **W-05**
 
@@ -910,7 +906,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L114-L122 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | GymSales enforces a 24-hour window for free text; see Y-03, read on 18 December 2026. |
+| Limitations | GymSales enforces a 24-hour window for free text; see Y-03. |
 | Discussed in | [06](06-whatsapp-deep-dive.md) |
 
 **W-06**
@@ -926,7 +922,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **W-07**
 
@@ -941,7 +937,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Records may be created by tooling outside these repositories. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 ### Consent
 
@@ -1093,7 +1089,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **C-10**
 
@@ -1108,7 +1104,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Not tested against a running system. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **C-11**
 
@@ -1155,7 +1151,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Flag values per location were not inspected. |
-| Discussed in | [08](08-communication-preferences.md) |
+| Discussed in | [14](14-communication-preferences.md) |
 
 **F-02**
 
@@ -1170,7 +1166,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **F-03**
 
@@ -1185,7 +1181,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Whether such links are still issued is unknown. |
-| Discussed in | [08](08-communication-preferences.md) |
+| Discussed in | [14](14-communication-preferences.md) |
 
 **F-04**
 
@@ -1200,7 +1196,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Whether any Twilio resource still points at this route is unknown. |
-| Discussed in | [08](08-communication-preferences.md) |
+| Discussed in | [14](14-communication-preferences.md) |
 
 ### Tenancy
 
@@ -1217,7 +1213,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 **T-02**
 
@@ -1232,7 +1228,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Flag values live in the flag service and were not inspected. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 **T-03**
 
@@ -1247,7 +1243,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Names are not reproduced. |
-| Discussed in | [10](10-tenant-configuration.md) |
+| Discussed in | [21](21-tenant-configuration.md) |
 
 **T-04**
 
@@ -1261,8 +1257,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L40 |
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
-| Limitations | Neither gateway layer authenticates a user; see G-01 and G-02, read on 18 December 2026. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Limitations | Neither gateway layer authenticates a user; see G-01 and G-02. |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 ### Data
 
@@ -1279,7 +1275,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Database contents were not inspected. |
-| Discussed in | [11](11-data-storage-and-models.md) |
+| Discussed in | [22](22-data-storage-and-models.md) |
 
 **D-02**
 
@@ -1293,8 +1289,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L46-L54 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | Encryption at rest is an infrastructure property. The MongoDB clusters are not defined in the infrastructure repositories read on 18 December 2026. An internal route also returns this token; see H-05. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Limitations | Encryption at rest is an infrastructure property. The MongoDB clusters are not defined in the infrastructure repositories. An internal route also returns this token; see H-05. |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **D-03**
 
@@ -1309,7 +1305,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [11](11-data-storage-and-models.md) |
+| Discussed in | [22](22-data-storage-and-models.md) |
 
 **D-04**
 
@@ -1324,7 +1320,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **D-05**
 
@@ -1339,7 +1335,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Documentation |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | The index is not created in this repository. |
-| Discussed in | [11](11-data-storage-and-models.md) |
+| Discussed in | [22](22-data-storage-and-models.md) |
 
 **D-06**
 
@@ -1354,7 +1350,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [11](11-data-storage-and-models.md) |
+| Discussed in | [22](22-data-storage-and-models.md) |
 
 ### Reliability
 
@@ -1371,7 +1367,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **R-02**
 
@@ -1386,14 +1382,14 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **R-03**
 
 | Field | Value |
 |---|---|
 | Finding | A queue allows two receives by default; the next failure moves the message to a dead-letter queue |
-| Explanation | The queue module sets a default maximum receive count of two, a default visibility of 30 seconds and a default retention of one day. The first version of this index recorded this as not found; the infrastructure repository was read on 18 December 2026. |
+| Explanation | The queue module sets a default maximum receive count of two, a default visibility of 30 seconds and a default retention of one day. |
 | Repository | `gf-app-infra` |
 | File | `modules/sqs/variables.tf` |
 | Function/Class | `max_receive_count`, `visibility_timeout_seconds`, `message_retention_seconds` |
@@ -1401,7 +1397,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | A module call can override the defaults. None of the nine `communications` queues does; see I-01. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **R-04**
 
@@ -1416,7 +1412,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [12](12-reliability-and-error-handling.md) |
+| Discussed in | [25](25-reliability-and-error-handling.md) |
 
 **R-05**
 
@@ -1431,7 +1427,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | The producer was not found in the analysed repositories. |
-| Discussed in | [17](17-unknowns-and-gaps.md) |
+| Discussed in | [30](30-unknowns-and-gaps.md) |
 
 ### Security
 
@@ -1448,7 +1444,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **X-02**
 
@@ -1463,7 +1459,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Trace retention and access are not visible. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **X-03**
 
@@ -1478,7 +1474,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **X-04**
 
@@ -1493,7 +1489,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Another consumer outside these repositories may check it. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **X-05**
 
@@ -1508,7 +1504,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Values are deliberately not reproduced. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 ### Cross-repository
 
@@ -1525,7 +1521,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [15](15-cross-repository-dependencies.md) |
+| Discussed in | [28](28-cross-repository-dependencies.md) |
 
 **K-02**
 
@@ -1540,7 +1536,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [15](15-cross-repository-dependencies.md) |
+| Discussed in | [28](28-cross-repository-dependencies.md) |
 
 **K-03**
 
@@ -1555,7 +1551,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [15](15-cross-repository-dependencies.md) |
+| Discussed in | [28](28-cross-repository-dependencies.md) |
 
 **K-04**
 
@@ -1570,7 +1566,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [15](15-cross-repository-dependencies.md) |
+| Discussed in | [28](28-cross-repository-dependencies.md) |
 
 **K-05**
 
@@ -1584,8 +1580,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L79-L114 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | The contract shows the subscription. What the service does with the events was read on 18 December 2026; see H-01 to H-08. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Limitations | The contract shows the subscription. What the service does with the events is in H-01 to H-08. |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **K-06**
 
@@ -1600,7 +1596,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Configuration |
 | Confidence | CONFIRMED |
 | Limitations | Says nothing about people or responsibilities. |
-| Discussed in | [17](17-unknowns-and-gaps.md) |
+| Discussed in | [30](30-unknowns-and-gaps.md) |
 
 ### Other capabilities
 
@@ -1617,7 +1613,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Whether another service notifies members about new announcements is unknown. |
-| Discussed in | [22](22-announcements-and-supporting-capabilities.md) |
+| Discussed in | [15](15-announcements-and-supporting-capabilities.md) |
 
 **O-02**
 
@@ -1632,7 +1628,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Not part of the send paths; callers were not all traced. |
-| Discussed in | [22](22-announcements-and-supporting-capabilities.md) |
+| Discussed in | [15](15-announcements-and-supporting-capabilities.md) |
 
 ### Templates
 
@@ -1649,7 +1645,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [20](20-communication-templates-deep-dive.md) |
+| Discussed in | [08](08-communication-templates-deep-dive.md) |
 
 **L-02**
 
@@ -1664,7 +1660,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [20](20-communication-templates-deep-dive.md) |
+| Discussed in | [08](08-communication-templates-deep-dive.md) |
 
 **L-03**
 
@@ -1679,7 +1675,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The `communications` list is at `cmd/gk/tokenizer/tokens.go`, lines 3 to 26. |
-| Discussed in | [20](20-communication-templates-deep-dive.md) |
+| Discussed in | [08](08-communication-templates-deep-dive.md) |
 
 ### Automation decisions
 
@@ -1696,7 +1692,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Covers only instant event triggers that set `skip_quiet_hours`. The two times are fixed in code. Staff sends, campaigns and scheduled triggers are not covered. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-02**
 
@@ -1711,7 +1707,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-03**
 
@@ -1726,7 +1722,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-04**
 
@@ -1741,7 +1737,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A check followed by an action, not a lock. It does not cover a redelivery inside `communications`. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-05**
 
@@ -1756,7 +1752,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Same limits as U-04. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-06**
 
@@ -1771,7 +1767,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-07**
 
@@ -1786,7 +1782,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A later redelivery would then find no record and request the message again. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-08**
 
@@ -1801,7 +1797,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Applies to workflow triggers. No limit was found on campaign audiences. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-09**
 
@@ -1816,7 +1812,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Configuration |
 | Confidence | CONFIRMED |
 | Limitations | Values in the repository; deployed overrides, if any, were not analysed. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-10**
 
@@ -1831,7 +1827,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The service itself was not analysed. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-11**
 
@@ -1846,7 +1842,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The service itself was not analysed. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-12**
 
@@ -1861,7 +1857,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-13**
 
@@ -1876,7 +1872,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The cron expression is in the application properties. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-14**
 
@@ -1891,7 +1887,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The redrive policy of the deployed queues was not analysed. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 **U-15**
 
@@ -1906,7 +1902,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Documentation |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | Read from the README only; the tool was not run and its code was not read. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 ### Core API transactional
 
@@ -1968,7 +1964,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The language belongs to the location, not to the member. |
-| Discussed in | [20](20-communication-templates-deep-dive.md) |
+| Discussed in | [08](08-communication-templates-deep-dive.md) |
 
 **V-05**
 
@@ -2000,7 +1996,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | Who may publish to the topic is set inside a shared module that was not provided. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-02**
 
@@ -2015,7 +2011,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | No code that reads or replays a `communications` dead-letter queue was found. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-03**
 
@@ -2030,7 +2026,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | The queue exists only where a flag creates it; see I-04. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-04**
 
@@ -2045,7 +2041,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Configuration |
 | Confidence | CONFIRMED |
 | Limitations | The flag is not set for staging, so the priority path cannot be exercised there. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-05**
 
@@ -2060,7 +2056,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | The subscription of each topic to the stream is made inside a shared topic module that was not provided. What the endpoint stores is unknown. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-06**
 
@@ -2075,7 +2071,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | This is the only retention rule found for communication data at infrastructure level. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-07**
 
@@ -2090,7 +2086,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | The MongoDB clusters that hold the Core and Communications databases are not defined in the analysed repositories. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-08**
 
@@ -2105,7 +2101,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | Evaluation periods are set inside a shared alarm module that was not provided. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 **I-09**
 
@@ -2120,7 +2116,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | NOT FOUND |
 | Limitations | Not found in this repository. Another monitoring tool may watch these queues. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 ### Gateways
 
@@ -2137,7 +2133,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | The service protects its own routes. Whether the gateway host can be called without passing the front door was not tested. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 **G-02**
 
@@ -2152,7 +2148,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | It does not identify a user. Authentication is left to each service. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 **G-03**
 
@@ -2167,7 +2163,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | Routed is not the same as used; traffic is not visible in code. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 **G-04**
 
@@ -2182,7 +2178,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | `communications` implements the same paths; they do not receive this traffic in production. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 **G-05**
 
@@ -2197,7 +2193,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | The table for the other environments sends the group-message route to `push-notifications`. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 **G-06**
 
@@ -2212,7 +2208,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | The `users` service implements the same path; see B-04. Whether it serves production is not determinable. |
-| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+| Discussed in | [24](24-gateway-routing-and-exposure.md) |
 
 ### Older SMS path and notifier-pusher
 
@@ -2229,7 +2225,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A booking-partner runtime and two brand runtimes were not read. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-02**
 
@@ -2244,7 +2240,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | How much traffic uses this path is not visible in code. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-03**
 
@@ -2259,7 +2255,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-04**
 
@@ -2274,7 +2270,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | If the report to Horus fails, the task throws and the event is delivered again. Read from control flow, not exercised. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-05**
 
@@ -2289,7 +2285,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The route is protected by the shared internal API key and has no gateway route. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **H-06**
 
@@ -2304,7 +2300,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | For an SMS event each copy carries the phone numbers and the text. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-07**
 
@@ -2319,7 +2315,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Which partners subscribed to the event is runtime data. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-08**
 
@@ -2334,7 +2330,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | What GymSales stores from it was not read. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **H-09**
 
@@ -2349,7 +2345,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Configuration |
 | Confidence | CONFIRMED |
 | Limitations | Configured is not the same as busy. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 ### Mailing-list link
 
@@ -2366,7 +2362,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Whether the provider also reports changes that Glofox itself made is provider behaviour. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 **Z-02**
 
@@ -2396,7 +2392,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Read from code; not tested. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **Z-04**
 
@@ -2411,7 +2407,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | No publisher of the action that starts it was found in the analysed repositories. |
-| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+| Discussed in | [17](17-notifier-pusher-and-horus-sms.md) |
 
 ### Users and auth services
 
@@ -2428,7 +2424,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A failed update is parked in a dead-letter queue that has no alarm. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-02**
 
@@ -2443,7 +2439,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The Core API has a password-reset email of its own; see V-03. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-03**
 
@@ -2458,7 +2454,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The limit counts requests, not emails sent. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-04**
 
@@ -2473,7 +2469,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The production route for registration points to the Core API; see G-06. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-05**
 
@@ -2488,7 +2484,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | No retry and no outbox were found. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-06**
 
@@ -2503,7 +2499,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | No other publisher of the attribute was found by keyword search. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **B-07**
 
@@ -2518,7 +2514,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The text is English and fixed in code. |
-| Discussed in | [20](20-communication-templates-deep-dive.md) |
+| Discussed in | [08](08-communication-templates-deep-dive.md) |
 
 ### Audiences
 
@@ -2535,7 +2531,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Consent is applied later by `automations` and `communications`. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **Q-02**
 
@@ -2550,7 +2546,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **Q-03**
 
@@ -2565,7 +2561,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | How the copy is filled, and how old it can be, is not in the analysed repositories. |
-| Discussed in | [27](27-users-auth-and-audience-services.md) |
+| Discussed in | [18](18-users-auth-and-audience-services.md) |
 
 **Q-04**
 
@@ -2595,7 +2591,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Whether pages can be inconsistent while the copy changes was not tested. |
-| Discussed in | [23](23-automations-send-decisions.md) |
+| Discussed in | [16](16-automations-send-decisions.md) |
 
 ### GymSales side of WhatsApp
 
@@ -2612,7 +2608,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Only the WhatsApp path of this repository was read. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-02**
 
@@ -2627,7 +2623,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | What the provider does with the message is provider behaviour. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-03**
 
@@ -2642,7 +2638,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Glofox treats the rejection as a silent skip. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-04**
 
@@ -2657,7 +2653,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Glofox neither requests nor records the notice. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-05**
 
@@ -2672,7 +2668,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | No code that reads the approval status from the provider was found by keyword search. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-06**
 
@@ -2687,7 +2683,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Read from code; not tested. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **Y-07**
 
@@ -2702,7 +2698,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The state of the switch is runtime data. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-08**
 
@@ -2717,7 +2713,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | NOT FOUND |
 | Limitations | Not found at the analysed commit, which is one day older than the analysed GymSales commit. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 **Y-09**
 
@@ -2732,7 +2728,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | No clean-up job for the table was found by keyword search. |
-| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+| Discussed in | [19](19-gymsales-side-of-whatsapp.md) |
 
 ### In-app
 
@@ -2749,7 +2745,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A second implementation exists in `push-notifications`. Which one each app version calls is client behaviour. |
-| Discussed in | [29](29-in-app-deep-dive.md) |
+| Discussed in | [09](09-in-app-deep-dive.md) |
 
 **J-02**
 
@@ -2764,7 +2760,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The task type is a label. A task of type SMS or Call sends and dials nothing. |
-| Discussed in | [29](29-in-app-deep-dive.md) |
+| Discussed in | [09](09-in-app-deep-dive.md) |
 
 **J-03**
 
@@ -2779,7 +2775,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | What the receiving service does with a task, and whether staff are notified, is not visible. |
-| Discussed in | [29](29-in-app-deep-dive.md) |
+| Discussed in | [09](09-in-app-deep-dive.md) |
 
 ### Chat
 
@@ -2796,7 +2792,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The vendor's account settings and what it stores are outside the repositories. |
-| Discussed in | [30](30-chat-deep-dive.md) |
+| Discussed in | [10](10-chat-deep-dive.md) |
 
 **J-05**
 
@@ -2810,8 +2806,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L83-L135 |
 | Evidence Type | Direct code implementation |
 | Confidence | NOT FOUND |
-| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 30, section H. Front ends were not analysed. |
-| Discussed in | [30](30-chat-deep-dive.md) |
+| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 10, section H. Front ends were not analysed. |
+| Discussed in | [10](10-chat-deep-dive.md) |
 
 ### Voice
 
@@ -2828,7 +2824,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | A record that a call happened. Nothing checks the member's consent for phone calls. |
-| Discussed in | [31](31-voice-deep-dive.md) |
+| Discussed in | [11](11-voice-deep-dive.md) |
 
 **J-07**
 
@@ -2842,8 +2838,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L11-L15 |
 | Evidence Type | Direct code implementation |
 | Confidence | NOT FOUND |
-| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 31, section H. |
-| Discussed in | [31](31-voice-deep-dive.md) |
+| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 11, section H. |
+| Discussed in | [11](11-voice-deep-dive.md) |
 
 ### Video
 
@@ -2860,7 +2856,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | Email only. The link also travels in booking events. |
-| Discussed in | [32](32-video-deep-dive.md) |
+| Discussed in | [12](12-video-deep-dive.md) |
 
 **J-09**
 
@@ -2875,7 +2871,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | What the receiving service checks is not visible. Read from code; not tested. The same formula is written in three other places; see J-23. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **J-10**
 
@@ -2890,7 +2886,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | The service's code was not provided. No alarm for the queue or the function was found. |
-| Discussed in | [32](32-video-deep-dive.md) |
+| Discussed in | [12](12-video-deep-dive.md) |
 
 **J-21**
 
@@ -2905,7 +2901,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The address is stored. Nothing is uploaded or played by Glofox code. |
-| Discussed in | [22](22-announcements-and-supporting-capabilities.md) |
+| Discussed in | [15](15-announcements-and-supporting-capabilities.md) |
 
 **J-23**
 
@@ -2920,7 +2916,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The production deployment file sets the log level to info and the development one to debug. No log was inspected. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 ### Forms
 
@@ -2937,7 +2933,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The setting is false in all thirteen stage files; the running value was not observed. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-12**
 
@@ -2952,7 +2948,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Configuration |
 | Confidence | CONFIRMED |
 | Limitations | A configuration file, not observed runtime state. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-13**
 
@@ -2967,7 +2963,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | What the viewer or the provider's page asks of a visitor was not visible. Not tested. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **J-14**
 
@@ -2982,7 +2978,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The listener itself checks nothing; each consumer must. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-15**
 
@@ -2997,7 +2993,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The flag's value per location is runtime data. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-16**
 
@@ -3027,7 +3023,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The kinds of question are decided by a front end that was not analysed. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-18**
 
@@ -3042,7 +3038,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | PARTIALLY VERIFIED |
 | Limitations | The front ends that would call it first were not analysed. |
-| Discussed in | [14](14-security-and-compliance.md) |
+| Discussed in | [27](27-security-and-compliance.md) |
 
 **J-19**
 
@@ -3057,7 +3053,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
 | Limitations | The main recipient is the member; see the base executor. The template is a fixed file. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-20**
 
@@ -3071,8 +3067,8 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L1596-L1609 |
 | Evidence Type | Infrastructure definition |
 | Confidence | NOT FOUND |
-| Limitations | The names occur only in `automations` and in this definition; see document 33, section H, row 5. |
-| Discussed in | [33](33-forms-deep-dive.md) |
+| Limitations | The names occur only in `automations` and in this definition; see document 13, section H, row 5. |
+| Discussed in | [13](13-forms-deep-dive.md) |
 
 **J-22**
 
@@ -3087,7 +3083,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
 | Limitations | An alarm definition, not evidence that an alarm fires or is watched. |
-| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+| Discussed in | [23](23-messaging-infrastructure-and-alerting.md) |
 
 ### Meeting context
 
@@ -3136,7 +3132,7 @@ These records come from the meeting transcript of 16 December 2026. A transcript
 | Evidence Type | Meeting transcript |
 | Confidence | CONFIRMED |
 | Limitations | None. |
-| Discussed in | [09](09-provider-integrations.md) |
+| Discussed in | [20](20-provider-integrations.md) |
 
 **N-04**
 
@@ -3151,7 +3147,7 @@ These records come from the meeting transcript of 16 December 2026. A transcript
 | Evidence Type | Meeting transcript |
 | Confidence | CONTEXT ONLY |
 | Limitations | No code for it was found. |
-| Discussed in | [21](21-ips-template-prefill-glofox.md) |
+| Discussed in | [33](33-ips-template-prefill-glofox.md) |
 
 **N-05**
 
@@ -3166,7 +3162,7 @@ These records come from the meeting transcript of 16 December 2026. A transcript
 | Evidence Type | Meeting transcript |
 | Confidence | CONTEXT ONLY |
 | Limitations | Not provided; not fetched. |
-| Discussed in | [17](17-unknowns-and-gaps.md) |
+| Discussed in | [30](30-unknowns-and-gaps.md) |
 
 **N-06**
 
@@ -3181,7 +3177,7 @@ These records come from the meeting transcript of 16 December 2026. A transcript
 | Evidence Type | Meeting transcript |
 | Confidence | CONTEXT ONLY |
 | Limitations | Billing and invoicing code was not found in the analysed repositories. |
-| Discussed in | [21](21-ips-template-prefill-glofox.md) |
+| Discussed in | [33](33-ips-template-prefill-glofox.md) |
 
 ## How the references were checked
 

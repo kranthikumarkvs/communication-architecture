@@ -1,8 +1,6 @@
 # 03 — SMS deep dive
 
-Confidence for this document: CONFIRMED for everything inside `communications`, `horus`, `gopkg` and, since 18 December 2026, `notifier-pusher`.
-
-**Update, 18 December 2026.** The older Horus path is now traced to the provider. Its sender is `notifier-pusher`, which calls Twilio Notify. Section D.5 is rewritten, and the full description is in [26](26-notifier-pusher-and-horus-sms.md). The queue settings behind the retries are in [24](24-messaging-infrastructure-and-alerting.md).
+Confidence for this document: CONFIRMED for everything inside `communications`, `horus`, `gopkg` and `notifier-pusher`.
 
 ## A. Functional overview
 
@@ -323,9 +321,7 @@ sequenceDiagram
     A->>M: update twilio_bundles status
 ```
 
-### D.5 Legacy Horus path (boundary unknown)
-
-*Rewritten on 18 December 2026. The heading keeps its old name so that links still work; the boundary is no longer unknown.*
+### D.5 Legacy Horus path
 
 ```mermaid
 sequenceDiagram
@@ -355,7 +351,7 @@ Horus filters recipients by SMS consent through the `communications` bulk consen
 
 `notifier-pusher` consumes it in two steps. A triage runtime re-publishes the event with a label; the Twilio runtime reads the labelled copy, asks `communications` for the location's Twilio credentials, and creates one Twilio Notify notification for all recipients, with a status callback that points back at Horus (`glofox/packages/notifier-pusher/src/Domain/Task/TriageIntegrationForwarder.ts:L40-L57`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L40-L72`). The sender checks no consent of its own. If the Twilio call fails it reports the failure to Horus, which refunds the credits (`glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L78-L84`).
 
-The path is deployed in production with two containers for the Twilio runtime, and the Horus routes are in the production route table (`glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L5-L6`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L345-L439`). Whether it still carries traffic is not in code; see [17 §2](17-unknowns-and-gaps.md). A side-by-side comparison of the two SMS paths is in [26](26-notifier-pusher-and-horus-sms.md), section D.1.
+The path is deployed in production with two containers for the Twilio runtime, and the Horus routes are in the production route table (`glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L5-L6`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L345-L439`). Whether it still carries traffic is not in code; see [30 §2](30-unknowns-and-gaps.md). A side-by-side comparison of the two SMS paths is in [17](17-notifier-pusher-and-horus-sms.md), section D.1.
 
 ## E. Implementation walkthrough
 
@@ -390,8 +386,8 @@ Everything is constructed by hand in `main`. The SMS wiring is at `communication
 
 | Limitation | Evidence |
 |---|---|
-| No deduplication on redelivery in `communications`; two failure points after money or message has moved. Sends requested by `automations` have a guard upstream, see [23](23-automations-send-decisions.md) | `communications/cmd/communications/internal/usecases/sendsms/service.go:L164-L194` |
-| No rate limiting or throttling. No scheduling in the `communications` send path; delays and scheduled campaign messages are decided in `automations` | Not found by a search of the first five repositories. The gateways in front of the send API have one default throttle and nothing per tenant: [25](25-gateway-routing-and-exposure.md). See also [23](23-automations-send-decisions.md) |
+| No deduplication on redelivery in `communications`; two failure points after money or message has moved. Sends requested by `automations` have a guard upstream, see [16](16-automations-send-decisions.md) | `communications/cmd/communications/internal/usecases/sendsms/service.go:L164-L194` |
+| No rate limiting or throttling. No scheduling in the `communications` send path; delays and scheduled campaign messages are decided in `automations` | Not found by a search of `api`, `automations`, `communications`, `gopkg` and `horus`. The gateways in front of the send API have one default throttle and nothing per tenant: [24](24-gateway-routing-and-exposure.md). See also [16](16-automations-send-decisions.md) |
 | Quiet hours only for event-driven automations | `communications` has none. `automations` can hold an instant event trigger outside 09:00 to 20:00 location time. Staff sends, campaigns and scheduled triggers are not covered: `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java:L237-L260` |
 | Suffix text only requested in English | `communications/cmd/communications/internal/repo/send_sms/repo.go:L84` |
 | No-consent outcomes leave no record | `communications/cmd/communications/internal/usecases/sendsms/handler.go:L126-L135` |
@@ -399,7 +395,7 @@ Everything is constructed by hand in `main`. The SMS wiring is at `communication
 | Twilio credentials per location stored in the application database | `communications/cmd/communications/internal/repo/configuration/repo.go:L56-L76` |
 | Hardcoded Twilio identifiers for one shared account | `communications/cmd/communications/internal/repo/configuration/repo.go:L24-L30` (values not reproduced) |
 | Two parallel provisioning implementations | `communications` and `gopkg/pkg/clients/sms` |
-| Two parallel send implementations on two Twilio products. The older one uses Twilio Notify, for which Twilio has announced an end date (external source, see [26](26-notifier-pusher-and-horus-sms.md), section D.3) | `communications/cmd/communications/internal/twilio/sms.go:L58-L74`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L66-L72` |
+| Two parallel send implementations on two Twilio products. The older one uses Twilio Notify, for which Twilio has announced an end date (external source, see [17](17-notifier-pusher-and-horus-sms.md), section D.3) | `communications/cmd/communications/internal/twilio/sms.go:L58-L74`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L66-L72` |
 | A failing command is tried twice, two minutes apart, then parked in a dead-letter queue. Nothing replays it | `gf-app-infra/modules.tf:L2299-L2310`, `gf-app-infra/modules/sqs/variables.tf:L47-L51` |
 
 ## IPS Part C answers for SMS

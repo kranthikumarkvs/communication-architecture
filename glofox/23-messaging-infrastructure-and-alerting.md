@@ -1,12 +1,12 @@
-# 24 — Messaging infrastructure and alerting
+# 23 — Messaging infrastructure and alerting
 
-*Added on 18 December 2026 from two repositories that were not part of the first analysis: `gf-app-infra` (topics, queues, databases, buckets) and `gf-cloudwatch-alarms` (alarms and where they are sent).*
+*Read from two infrastructure repositories: `gf-app-infra` (topics, queues, databases, buckets) and `gf-cloudwatch-alarms` (alarms and where they are sent).*
 
 Confidence for this document: CONFIRMED for what the Terraform files define. Terraform is a definition, not observed state: nothing here was compared with the running cloud account. Evidence type is "Infrastructure definition" throughout unless a row says otherwise.
 
 ## A. What this document settles
 
-The first version of this package could say what the services do with a queue message but not how the queues are built. Those definitions are now read. In short:
+The services say what they do with a queue message; the definitions read here say how the queues are built. In short:
 
 1. **A failing command is tried twice, then parked.** Every `communications` queue has a dead-letter queue and a maximum receive count of two.
 2. **A command that nobody consumes is deleted after one day.** A parked command is kept for 14 days.
@@ -63,7 +63,7 @@ None of these module calls sets a receive count, a visibility timeout or a reten
 | `communications-webhooks` | `CommunicationsWebhookEventV1` | `communications-webhooks` | `gf-app-infra/modules.tf:L2235-L2256` |
 | `communications-new-member-added` | `NEW_MEMBER_ADDED` | The general application events topic | `gf-app-infra/modules.tf:L2351-L2362` |
 
-The two topics are created by the external topic module (`gf-app-infra/modules.tf:L2248-L2256`, `gf-app-infra/modules.tf:L2364-L2372`). Their access policy, meaning who may publish a command, is inside that module and was **not found in the analysed repositories**. The services' own deployment files list the topics each service may publish to; see [14](14-security-and-compliance.md).
+The two topics are created by the external topic module (`gf-app-infra/modules.tf:L2248-L2256`, `gf-app-infra/modules.tf:L2364-L2372`). Their access policy, meaning who may publish a command, is inside that module and was **not found in the analysed repositories**. The services' own deployment files list the topics each service may publish to; see [27](27-security-and-compliance.md).
 
 ### D.1 What two receives means
 
@@ -83,9 +83,9 @@ flowchart TB
     AL -->|"no, three queues"| NONE["Nothing in the alarm repository"]
 ```
 
-This replaces the earlier statement in [12](12-reliability-and-error-handling.md) that the redrive policy was unknown. It also bounds the duplicate risk described there: a send that succeeded at the provider but failed afterwards can be repeated once, not indefinitely.
+This is the redrive policy behind the retry behaviour described in [25](25-reliability-and-error-handling.md). It also bounds the duplicate risk described there: a send that succeeded at the provider but failed afterwards can be repeated once, not indefinitely.
 
-No code that reads a `communications` dead-letter queue, and no redrive tool for one, was found in `communications` or in the two infrastructure repositories. The dead-letter triage tool described in [23](23-automations-send-decisions.md) belongs to `automations`.
+No code that reads a `communications` dead-letter queue, and no redrive tool for one, was found in `communications` or in the two infrastructure repositories. The dead-letter triage tool described in [16](16-automations-send-decisions.md) belongs to `automations`.
 
 ### D.2 The high-priority email queue
 
@@ -97,7 +97,7 @@ No code that reads a `communications` dead-letter queue, and no redrive tool for
 | With the flag on, the normal queue accepts the two email events only when the attribute is absent or has another value | `gf-app-infra/modules.tf:L2265-L2267` |
 | The service that sets the attribute is `auth-v2`, for sign-in and verification codes | `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L39-L42` |
 
-The publisher is described in [27](27-users-auth-and-audience-services.md). This closes gap §6 in [17](17-unknowns-and-gaps.md).
+The publisher is described in [18](18-users-auth-and-audience-services.md). This closes gap §6 in [30](30-unknowns-and-gaps.md).
 
 ## E. Other queues that carry communication traffic
 
@@ -118,7 +118,7 @@ Ten queues. All use the default of two receives. The visibility timeouts are set
 | `automations-execute-catalogue-workflow` | 120 s | `automations-commands` topic, one event | `gf-app-infra/modules.tf:L1611-L1624` |
 | `automations-event-triggers` | 120 s | Three topics; events `MemberJourneyStageChangedV1`, `InitialRetriablePaymentFailedV1`, `MEMBER_TRANSFER_COMPLETE` | `gf-app-infra/modules.tf:L1636-L1649` |
 
-The three event names on the last row are the same three that [23](23-automations-send-decisions.md) found in the service code. A comment in an `automations` local script had said that a deployed queue has a dead-letter queue with a receive count of two; the definition confirms it for all ten.
+The three event names on the last row are the same three that [16](16-automations-send-decisions.md) found in the service code. A comment in an `automations` local script says that a deployed queue has a dead-letter queue with a receive count of two; the definition confirms it for all ten.
 
 The service configuration of `automations` names nine queues (`automations/src/main/resources/application.properties:L94-L102`). The tenth here, `automations-execute-catalogue-workflow`, has no counterpart there, and a keyword search of the `automations` repository at the analysed commit finds no reference to it. What consumes it is unknown.
 
@@ -132,13 +132,13 @@ The service configuration of `automations` names nine queues (`automations/src/m
 | `users-standard` | `REGISTERED_DEVICES_UPDATED` and four other events, from four topics | 2 (default) | `gf-app-infra/modules.tf:L1375-L1386` |
 | `crm-integrations-consent` | `CONSENT_UPDATED` | 3 | `gf-app-infra/modules.tf:L2414-L2427` |
 
-`MOBILE_NOTIFICATION_INITIATED` is delivered to two queues: `push_notifications` and `notifier-pusher`. The first sends the push. The second only forwards the event to partner webhooks; see [26](26-notifier-pusher-and-horus-sms.md). That answers the question in gap §1 about a second push consumer.
+`MOBILE_NOTIFICATION_INITIATED` is delivered to two queues: `push_notifications` and `notifier-pusher`. The first sends the push. The second only forwards the event to partner webhooks; see [17](17-notifier-pusher-and-horus-sms.md). That answers the question in gap §1 about a second push consumer.
 
 The consumer of `crm-integrations-consent` is a service that is not in the analysed repositories.
 
 ### E.3 Agreements, online classes and CRM integrations
 
-*Added in the second pass of 18 December 2026. These queues carry no message to a member themselves, but each sits on a path that ends in one or holds member data. The flows are in [32](32-video-deep-dive.md) and [33](33-forms-deep-dive.md).*
+*These queues carry no message to a member themselves, but each sits on a path that ends in one or holds member data. The flows are in [12](12-video-deep-dive.md) and [13](13-forms-deep-dive.md).*
 
 | Queue | Receives | Maximum receives | Alarms found | Evidence |
 |---|---|---|---|---|
@@ -165,7 +165,7 @@ The consumers of `live-class-link`, `member-journey`, the three `crm-integration
 
 Confidence: PARTIALLY VERIFIED. The subscription itself is made inside the external topic module, so its exact form (raw delivery, any filter) was not read. What the receiving endpoint does with a message, where it stores it and for how long are **not found in the analysed repositories**.
 
-Why it matters: command payloads contain message bodies, and some contain one-time codes or a password-reset link (see [27](27-users-auth-and-audience-services.md)). If the subscription works as its name says, a copy of each leaves the queueing system for a store whose retention is unknown.
+Why it matters: command payloads contain message bodies, and some contain one-time codes or a password-reset link (see [18](18-users-auth-and-audience-services.md)). If the subscription works as its name says, a copy of each leaves the queueing system for a store whose retention is unknown.
 
 ## G. Databases, buckets and registered services
 

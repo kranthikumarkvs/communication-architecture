@@ -1,8 +1,6 @@
-# 08 — Communication preferences
+# 14 — Communication preferences
 
 Confidence for this document: CONFIRMED unless a row says otherwise.
-
-**Update of 18 December 2026.** Two more ways an answer can enter or leave the platform were found in the added repositories: a link with a mailing-list provider that copies subscription status into email consent, and a first-contact notice that GymSales sends on WhatsApp. They are added to the table, to section 4 and to a new section 8.
 
 "Preferences" here means every way a person can say yes or no to being contacted, and every place that answer is stored or applied. The consent model itself is in [07](07-consent-management-deep-dive.md).
 
@@ -19,8 +17,8 @@ Confidence for this document: CONFIRMED unless a row says otherwise.
 | Subscription status at a mailing-list provider, copied into email consent | CONFIRMED | Section 8 |
 | Opt-out wording appended to SMS | CONFIRMED | Section 5 |
 | Legacy single flag `receive_marketing` | CONFIRMED as still read by email and push | Section 6 |
-| Quiet hours or do-not-disturb windows | CONFIRMED for one case: an instant event trigger in `automations` can be held outside 09:00 to 20:00 location time. It is a setting of the trigger, not a preference of the member. Nothing else has quiet hours | [23](23-automations-send-decisions.md), section D |
-| Frequency caps per member | NOT FOUND across triggers and channels, including the services added on 18 December. One trigger does not message the same person twice inside its own window, usually 24 hours | [23](23-automations-send-decisions.md), section H |
+| Quiet hours or do-not-disturb windows | CONFIRMED for one case: an instant event trigger in `automations` can be held outside 09:00 to 20:00 location time. It is a setting of the trigger, not a preference of the member. Nothing else has quiet hours | [16](16-automations-send-decisions.md), section D |
+| Frequency caps per member | NOT FOUND across triggers and channels in the analysed repositories. One trigger does not message the same person twice inside its own window, usually 24 hours | [16](16-automations-send-decisions.md), section H |
 | Preferred channel or channel fallback order | NOT FOUND |  |
 | Per-topic preferences (for example class reminders yes, offers no) | NOT FOUND |  |
 | Preferred language for messages | NOT FOUND as a member preference. The SMS opt-out wording lookup is fixed to English: `communications/cmd/communications/internal/repo/send_sms/repo.go:L71-L89`. Transactional email rendered by the Core API uses the location's language: `api/app/Glofox/Domain/Translation/Translator.php:L28-L68` |  |
@@ -119,7 +117,7 @@ Shared short codes (one corporate group in New Zealand) use a separate route key
 
 `/2.2/webhooks/:branchId/twilio` still exists (`api/app/Config/routes/2.2/webhooks.php:L14-L23`). It is authorised by a shared secret in the query string rather than a Twilio signature (`api/app/Glofox/Domain/Webhooks/Http/Requests/TwilioWebhookRequest.php:L22-L25`), recognises the same keywords, and sets SMS consent for every member with that phone number in the branch (`api/app/Glofox/Domain/Webhooks/Http/WebhooksController.php:L79-L115`).
 
-Which path Twilio calls for a given location depends on the inbound URL configured on its Twilio resources. That is runtime configuration; see [17](17-unknowns-and-gaps.md).
+Which path Twilio calls for a given location depends on the inbound URL configured on its Twilio resources. That is runtime configuration; see [30](30-unknowns-and-gaps.md).
 
 ### 3.3 Carrier-level opt-out
 
@@ -129,7 +127,7 @@ Twilio can also block messages to numbers that replied STOP, independently of Gl
 
 Same keyword lists. The body is trimmed and upper-cased, then every WhatsApp purpose in the location's schema is set (`communications/cmd/communications/internal/usecases/webhook/inbound_whatsapp/service.go:L57-L148`). Details in [06](06-whatsapp-deep-dive.md).
 
-**How the member learns the keyword.** Glofox adds no opt-out wording to a WhatsApp message (keyword search of the WhatsApp send code and the GymSales client in `communications` for opt-out, suffix, unsubscribe and STOP: no hits). GymSales, which sends the message, puts a notice of its own in front of the first message a location sends to a phone number: it says the recipient has consented to WhatsApp messages from that business and can reply STOP (`gymsales/app/models/external_whatsapp.rb:L126-L130`, `gymsales/app/models/template.rb:L29`). The text is fixed in GymSales code. GymSales does not interpret the reply; it passes every text reply to Glofox, where the keyword handling above runs (`gymsales/app/workers/external_incoming_whatsapp_worker.rb:L33-L42`). If the notice template is missing in GymSales, the business message is sent without a notice (`gymsales/app/models/external_whatsapp.rb:L140-L145`). See [28](28-gymsales-side-of-whatsapp.md), section D.
+**How the member learns the keyword.** Glofox adds no opt-out wording to a WhatsApp message (keyword search of the WhatsApp send code and the GymSales client in `communications` for opt-out, suffix, unsubscribe and STOP: no hits). GymSales, which sends the message, puts a notice of its own in front of the first message a location sends to a phone number: it says the recipient has consented to WhatsApp messages from that business and can reply STOP (`gymsales/app/models/external_whatsapp.rb:L126-L130`, `gymsales/app/models/template.rb:L29`). The text is fixed in GymSales code. GymSales does not interpret the reply; it passes every text reply to Glofox, where the keyword handling above runs (`gymsales/app/workers/external_incoming_whatsapp_worker.rb:L33-L42`). If the notice template is missing in GymSales, the business message is sent without a notice (`gymsales/app/models/external_whatsapp.rb:L140-L145`). See [19](19-gymsales-side-of-whatsapp.md), section D.
 
 ## 5. Opt-out wording on outbound SMS
 
@@ -166,11 +164,11 @@ flowchart LR
 
 Every path funnels into the Core API consent service. That makes the Core API a single point of failure for opt-outs: if it or its call to `communications` fails, an unsubscribe is lost, and several callers do not surface the failure (sections 1 and 2.2).
 
-One writer found on 18 December does not use this funnel, and it is not an opt-out path: registration in the `users` service sets the first consent values on the member record and then calls `communications` directly. See [07](07-consent-management-deep-dive.md), section C.5.
+One writer does not use this funnel, and it is not an opt-out path: registration in the `users` service sets the first consent values on the member record and then calls `communications` directly. See [07](07-consent-management-deep-dive.md), section C.5.
 
 ## 8. Mailing-list status copied into email consent
 
-A location can connect a mailing list at an outside provider. `notifier-pusher` and a Core API webhook keep the two sides in step in both directions. The full description is in [26](26-notifier-pusher-and-horus-sms.md), section E.
+A location can connect a mailing list at an outside provider. `notifier-pusher` and a Core API webhook keep the two sides in step in both directions. The full description is in [17](17-notifier-pusher-and-horus-sms.md), section E.
 
 | Direction | What happens | Evidence |
 |---|---|---|
