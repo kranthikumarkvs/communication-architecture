@@ -2,6 +2,8 @@
 
 Capabilities found while tracing the four channels that are not channels themselves. They live in the `communications` repository and would be affected by any change to it. Confidence: CONFIRMED unless a row says otherwise.
 
+**Update of 18 December 2026.** Three statements in this document changed after the added repositories were read. Twilio Notify **is** a sending path: `notifier-pusher` uses it for the older SMS path. The mailing-list integration has been traced. The attachment bucket does have an expiry rule. The affected rows are corrected below and marked.
+
 | Capability | What it is | Provider | Section |
 |---|---|---|---|
 | In-app announcements | News items a location shows its members inside the app | None | 1 |
@@ -10,7 +12,7 @@ Capabilities found while tracing the four channels that are not channels themsel
 | Email design editor sign-in | Session for the embedded visual editor | BeeFree | 4 |
 | Conversations and unread counts | Two-way views over SMS and WhatsApp | Twilio, GymSales | 5 |
 | Phone calls | A consent channel only; nothing places calls | None | 6 |
-| Mailchimp | An integration in the Core API | Mailchimp | 6 |
+| Mailing-list link | A two-way link with a mailing-list provider, in `notifier-pusher` and the Core API (traced 18 Dec) | Mailchimp | 6 |
 
 ---
 
@@ -81,6 +83,7 @@ sequenceDiagram
 
 - The routes reproduce Core API paths and response shapes so clients did not have to change. A code comment on the list function says so: `communications/cmd/communications/internal/usecases/announcements/list_branch_announcements.go:L22-L23`.
 - The collection is the monolith's own. `communications` reads and writes it directly.
+- Added 18 December: the production route table sends the announcement paths to `communications` (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L249-L252`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L731-L734`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L968-L975`). Of the capabilities in this repository that reproduce Core API paths, this is the one whose production traffic has moved; message templates and consent paths still go to the Core API ([25](25-gateway-routing-and-exposure.md), section D).
 - A `wordpress_id` field and a dead route for a WordPress import remain from an older integration: `communications/cmd/communications/internal/model/announcement.go:L91`, `communications/cmd/communications/internal/usecases/announcements/apihandler.go:L138`.
 
 ### Not found
@@ -102,7 +105,7 @@ Moderation is not part of the send paths in `communications`. A command that rea
 
 ## 3. Email attachment upload
 
-`POST /communications-internal/v1/upload-attachment` stores a file in S3 and returns its URL for use in a later email command (`communications/cmd/communications/internal/usecases/uploadattachment/handler.go:L34-L41`). The email handler downloads attachments at send time and deletes them after a successful send (`communications/cmd/communications/internal/usecases/sendmail/handler.go:L131-L153`). No expiry for attachments whose email is never sent was found in code; a bucket lifecycle rule may exist outside the repositories.
+`POST /communications-internal/v1/upload-attachment` stores a file in S3 and returns its URL for use in a later email command (`communications/cmd/communications/internal/usecases/uploadattachment/handler.go:L34-L41`). The email handler downloads attachments at send time and deletes them after a successful send (`communications/cmd/communications/internal/usecases/sendmail/handler.go:L131-L153`). No expiry for attachments whose email is never sent was found in code. The bucket's own definition, read on 18 December, supplies one: every object expires after seven days (`gf-app-infra/modules.tf:L2710-L2718`, `gf-app-infra/modules/s3/main.tf:L41-L51`).
 
 ## 4. Email design editor sign-in
 
@@ -124,5 +127,5 @@ Unread tracking is behind two feature flags, one per channel (`communications/pk
 | Item | Finding |
 |---|---|
 | Phone calls | `phone_call` is a consent channel (`communications/cmd/communications/internal/model/consent_schema.go:L12-L17`). No code places or tracks calls. NOT FOUND in the analysed repositories |
-| Mailchimp | The Core API has a Mailchimp webhook route and bulk-update actions (`api/app/Config/routes/2.2/webhooks.php:L3-L12`). The integration was not traced. PARTIALLY VERIFIED |
-| Twilio Notify | Notify services can be created during SMS provisioning behind a flag (`communications/pkg/flag/interfaces/flags.go:L13`). No code sends through them. NOT FOUND as a sending path |
+| Mailing-list link (corrected 18 Dec) | Traced. `notifier-pusher` writes members to the list and registers a webhook at the provider; the Core API receives subscribe and unsubscribe events on that webhook and sets email consent (`api/app/Config/routes/2.2/webhooks.php:L3-L12`, `api/app/Glofox/Domain/Webhooks/Http/WebhooksController.php:L24-L77`). No email is sent through the provider by any analysed code. See [26](26-notifier-pusher-and-horus-sms.md), section E. CONFIRMED |
+| Twilio Notify (corrected 18 Dec) | Notify services can be created during SMS provisioning behind a flag (`communications/pkg/flag/interfaces/flags.go:L13`). The first version said no code sends through them. That was true of the five repositories read then and is not true of the platform: the Twilio runtime of `notifier-pusher` sends the SMS of the older Horus path through a Notify service (`glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L59-L72`). See [26](26-notifier-pusher-and-horus-sms.md), section D. CONFIRMED as a sending path |

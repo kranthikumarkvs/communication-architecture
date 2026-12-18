@@ -1,6 +1,8 @@
 # 13 — Observability and operations
 
-Confidence for this document: CONFIRMED for what the code emits. Dashboards, alert rules, on-call arrangements and runbooks are not in these repositories and are NOT FOUND.
+Confidence for this document: CONFIRMED for what the code emits and for the alarm definitions read on 18 December 2026. Dashboards, on-call arrangements and runbooks are NOT FOUND. One operational tool outside `communications` was found on 17 December 2026: a dead-letter-queue triage tool in `automations` (section 5).
+
+**Update, 18 December 2026.** The alarm definitions were found in a separate repository, `gf-cloudwatch-alarms`. Section 3 now has a part 3.1 for them, and the troubleshooting lists in section 6 are extended for the dead-letter queues, the Horus SMS path, the priority email queue and the GymSales side of WhatsApp.
 
 ## 1. What each service emits
 
@@ -41,7 +43,24 @@ Custom business metrics (counts of sent, failed, skipped per channel and tenant)
 
 The service refuses to start without a Slack token (`communications/cmd/communications/init.go:L470-L480`). Slack is therefore a hard runtime dependency of the send service.
 
-No alert was found for: queue depth, consumer failure rate, provider error rate, low SMS credit, expiring APNs certificates, or WhatsApp allowance nearly used. Such alerts may exist in the monitoring platform; they are not in code.
+No alert was found in the service code for: queue depth, consumer failure rate, provider error rate, low SMS credit, expiring APNs certificates, or WhatsApp allowance nearly used. The first of these is covered by infrastructure alarms; see 3.1. The others were not found there either.
+
+### 3.1 Infrastructure alarms
+
+*Added on 18 December 2026.* Full tables are in [24](24-messaging-infrastructure-and-alerting.md), section H.
+
+| What is watched | Threshold | Where the alarm goes | Evidence |
+|---|---|---|---|
+| `communications` and `communications-reports` services | No running task; CPU or memory at 80; a log line at level `panic` | Communications alarm topic, and the SMS topic for the main service | `gf-cloudwatch-alarms/modules.tf:L887-L923` |
+| Age of the oldest message on six `communications` queues | 900 seconds for email, SMS, push and location consent; 180 seconds for priority email; 1,800 seconds for provider callbacks | Communications or SMS alarm topic | `gf-cloudwatch-alarms/modules.tf:L972-L1139` |
+| The dead-letter queue of each of those six | One message | The same topics | `gf-cloudwatch-alarms/modules.tf:L985-L1139` |
+| The normal email queue, a second time | 480 seconds | Users squad topic | `gf-cloudwatch-alarms/modules.tf:L1011-L1022` |
+| The push event queue and its dead-letter queue | 3,600 seconds; one message | Platform squad and communications topics | `gf-cloudwatch-alarms/modules.tf:L1203-L1236` |
+| The reporting database | No instance, or free storage under 5 GB | Pager topic | `gf-cloudwatch-alarms/modules.tf:L310-L323` |
+
+All alarm topics feed one function that posts to Slack (`gf-cloudwatch-alarms/modules.tf:L197-L225`). The `communications` queue alarms are created in production only (`gf-cloudwatch-alarms/variables.tf:L133-L137`, `gf-cloudwatch-alarms/configs/eu-west-1/gf-cloudwatch-alarms/platform.tfvars:L42`).
+
+**Not covered by any alarm in that repository:** the WhatsApp queue, the email-to-address queue and the new-member queue, with their dead-letter queues; provider error rates; delivery outcomes; the `horus`, `users`, `auth-v2` and `member-aggregate` services; the dead-letter queues of `notifier-pusher`. This rests on keyword searches of the alarm repository, listed in [24](24-messaging-infrastructure-and-alerting.md), section H.3.
 
 ## 4. Support and reporting surfaces
 
@@ -84,6 +103,8 @@ What these jobs tell us about operations:
 - Consent schema roll-out and fixes are done by script, location list by location list.
 - Moving the inbound webhook URL is a bulk operation against Twilio, which confirms that webhook targets are per-location runtime configuration.
 
+`automations` has one operational tool of its own: a command-line tool that reads a dead-letter queue, classifies each message as expired, still valid or manual from the validity attributes on the message, and by default only reports. Expired messages can be quarantined to a local file; redrive needs an interactive confirmation (`automations/scripts/dlq-triage/README.md:L1-L66`, Documentation; the tool was not run). `automations` also has two stored switches that make campaigns or chosen workflow types unavailable ([23](23-automations-send-decisions.md), section I).
+
 ## 6. Troubleshooting guide
 
 Each list is ordered from cheapest to most expensive check. Names are collections, log fields or routes that exist in code.
@@ -91,11 +112,12 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 ### "The member did not get the SMS"
 
 1. Find the transaction: `message_transactions` by `request_id`, or by `branch_id` and time. Status `SUBMITTED` means Twilio accepted it. `FAILED` carries `failure_reason`. `NO_PHONE` and `NO_CREDIT` explain themselves.
-2. No transaction at all: the send was skipped for consent (nothing is stored; look for the consent log line), the command never reached the queue, or the handler is failing before the transaction is written (location SMS disabled, incomplete `message_configs`).
+2. No transaction at all: the send was skipped for consent (nothing is stored; look for the consent log line), the command never reached the queue, or the handler failed twice before the transaction was written (location SMS disabled, incomplete `message_configs`). In the last case the command is in the dead-letter queue `glofox-communications-send-sms-deadletter-<environment>` for up to 14 days.
 3. `message_reports` by `request_id` shows Twilio's final status and error code.
 4. `message_credit_audits` by `request_id` shows debits and refunds. More debits than recipients means a command was retried.
 5. Trace: filter Honeycomb by `glofox.context.request.id` and `glofox.stream = sms`.
 6. Twilio console for the sub-account in the location's `message_configs`.
+7. If the message was sent from a Horus message screen, none of the above applies. That path is Horus, then `notifier-pusher`, then Twilio Notify: check the Horus transaction, the Twilio-integration queue of `notifier-pusher` and its logs. See [26](26-notifier-pusher-and-horus-sms.md), section D.
 
 ### "The member did not get the email"
 
@@ -105,6 +127,8 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 4. Campaign mail: MySQL `email_report` by `user_id` shows delivered, bounced, dropped or deferred.
 5. SendGrid activity feed for the right sub-user (test, system, shared customer or corporate).
 6. If the Core API sent it through the SMTP fallback, nothing in `communications` will show it.
+7. Sign-in and verification codes travel on the priority email queue, which has its own alarm at 180 seconds. Password-reset and welcome emails travel on the normal queue behind campaign mail.
+8. No welcome email after registration: the `NEW_MEMBER_ADDED` event may not have been published. The registration code logs a publish failure and does not retry. See [27](27-users-auth-and-audience-services.md), section B.2.
 
 ### "The member did not get the push"
 
@@ -119,7 +143,9 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 1. Logs: "whatsapp send skipped" lines name the reason (location unavailable, WhatsApp not in schema, member not eligible, limit reached).
 2. `message_usage_counters` for the location and month against its allowance and overage mode.
 3. GymSales conversation for the member through the conversations API.
-4. A 4xx from GymSales is not stored anywhere in Glofox; only the log line remains.
+4. A 4xx from GymSales is not stored anywhere in Glofox; only the log line remains. A free-text message outside the 24-hour window is one such case.
+5. GymSales accepted the message but it never arrived: the outcome is recorded in GymSales only. GymSales can answer a status request for one message identifier, but the Glofox client has no call for it. See [28](28-gymsales-side-of-whatsapp.md), sections B and F.
+6. A member who received an unexpected consent notice: GymSales sends one before the first message from a location to a new recipient.
 
 ### "A member says they opted out but still gets messages"
 
@@ -131,7 +157,7 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 ### "A queue is backing up"
 
 1. Both the API and the consumer deployments consume; check both.
-2. Look for a repeating "message handling error" for the same message: a poison command retried every two minutes.
+2. Look for a "message handling error" that appears twice for the same message. After the second failure the command is moved to the queue's dead-letter queue, named `glofox-<queue>-deadletter-<environment>`, where it stays 14 days. Nothing in `communications` reads that queue.
 3. Autoscaling follows the email queue only; a backlog on SMS, WhatsApp or push does not add containers.
 
 ## 7. Local development and test support
@@ -144,3 +170,15 @@ Each list is ordered from cheapest to most expensive check. Names are collection
 | Test counts | About 400 Go test files in `communications`, 580 Java tests in `automations` (file counts only; not executed) |
 
 No test, script or service was run for this analysis.
+
+## 8. Signals of the services read on 18 December 2026
+
+Not analysed in the same depth as section 1. Listed so that an engineer knows where to look.
+
+| Service | Signals found | Evidence |
+|---|---|---|
+| `notifier-pusher` | Logs at information level, New Relic transactions and error notices, Honeycomb traces per task | `glofox/packages/notifier-pusher/src/Domain/Handler/AbstractEventHandler.ts:L30-L47`, `glofox/packages/notifier-pusher/src/Domain/Handler/DomainEventErrorHandler.ts:L15-L34`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L35-L56` |
+| `users` | Structured logs, OpenTelemetry service names per deployment | `users/.circleci/deployment-config/users/platform.tfvars:L43`, `users/.circleci/deployment-config/users-standard-consumer/platform.tfvars:L40` |
+| `member-aggregate` | A trace span per audience query, with the filters used as attributes | `member-aggregate/cmd/member-aggregate/repository/user_repository.go:L88-L95` |
+| GymSales, WhatsApp path | Application log lines per send and per forward; errors reported to an error-tracking service | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L105-L108`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L157-L166` |
+| Gateways | Access logs for the routing gateways, kept 90 days. None defined for the public HTTP gateway | `gf-routing-infra/modules/http-apigw/main.tf:L61-L79`, `gf-routing-infra/modules/http-apigw/main.tf:L94-L97` |

@@ -2,6 +2,8 @@
 
 Confidence for this document: CONFIRMED unless a row says otherwise.
 
+**Update of 18 December 2026.** Three open points are now answered from the added repositories. The `users` service is the consumer that stores the device ([27](27-users-auth-and-audience-services.md), section B.1). `notifier-pusher` receives the push event but only forwards it to partners; it sends no push ([26](26-notifier-pusher-and-horus-sms.md), section F). The production route table sends the staff group-message path to the Core API, not to the handler described in section C.4 ([25](25-gateway-routing-and-exposure.md), section D).
+
 ## A. Functional overview
 
 **What it does.** Delivers short text notifications to the Glofox member mobile apps on iOS (through Apple APNs) and Android (through Firebase Cloud Messaging), keeps a 14-day in-app notification feed per member, and records a per-send delivery log that staff can query.
@@ -67,7 +69,7 @@ flowchart TB
     S3[("S3<br/>APNs certificates")]
     FCM["Firebase Cloud Messaging"]
     APNS["Apple APNs"]
-    USERS["users service<br/>not provided"]
+    USERS["users<br/>standard consumer"]
 
     AUTO --> CMD --> Q1 --> PCONS --> PSVC
     PSVC --> COREAPI
@@ -81,7 +83,7 @@ flowchart TB
     NCONS --> FCM
     NCONS --> APNS
     NCONS --> PUSHER
-    APP --> DEV --> REG -.-> USERS
+    APP --> DEV --> REG --> USERS --> MAIN
     APP --> FEED --> MAIN
     STAFF --> FEED
     FEED --> PUSHER
@@ -95,10 +97,10 @@ flowchart TB
 |---|---|---|
 | 1 | The app calls `POST /v3.0/push-notifications/devices` with device ID (the push token), OS, bundle and app version. Only a member token is accepted; user and location come from the token | `communications/cmd/push-notifications/usecases/device/http.go:L76-L131` |
 | 2 | The service publishes `REGISTERED_DEVICES_UPDATED` to the device-registration topic. It writes nothing itself | `communications/cmd/push-notifications/usecases/device/service.go:L27-L30`, `communications/vendor/github.com/glofoxinc/message-libs-go/publisher/push_notifications_registered_devices_updated.go:L19-L20` |
-| 3 | A consumer outside these repositories updates the member record | NOT FOUND. The contract names a `users` consumer: `communications/vendor/github.com/glofoxinc/message-libs-go/consumer/users_standard.go:L27-L50` |
+| 3 | The standard consumer of the `users` service reads the event from the `users-standard` queue and updates the `device` field of the member record. It keeps the first device in the list only. The update is applied only when the event's registration time is newer than the stored one, so a late or repeated delivery cannot overwrite a newer device. An empty list sets the device to null | `users/cmd/users/main.go:L125-L147`, `users/cmd/users/internal/device/internal/handler/handler.go:L26-L55`, `users/cmd/users/internal/device/service.go:L23-L30`, `users/cmd/users/internal/device/internal/repository/repository.go:L40-L71`. Queue definition: `gf-app-infra/modules.tf:L1375-L1386` |
 | 4 | `DELETE /v3.0/push-notifications/devices` publishes the same event with no device, which the code comment says removes all devices | `communications/cmd/push-notifications/usecases/device/service.go:L32-L40` |
 
-Because the write is asynchronous and done elsewhere, a push sent immediately after registration may not find the device.
+Because the write is asynchronous and done in another service, a push sent immediately after registration may not find the device. If the consumer fails twice the event moves to a dead-letter queue, and no alarm for that queue was found in the alarm repository ([24](24-messaging-infrastructure-and-alerting.md), section H); the member then stays without a device until the app registers again. The handler writes the whole event, including the device token, to its log (`users/cmd/users/internal/device/internal/handler/handler.go:L29`).
 
 ### C.2 `SEND_PUSH`: deciding eligibility
 
@@ -134,7 +136,7 @@ Push consent here is read from the Core API member record, not from the schema-b
 
 **Provider failures are not retried.** FCM and APNs errors are logged and counted, and the message is acknowledged (`communications/cmd/push-notifications/usecases/notification/consumer.go:L341-L347`, `communications/cmd/push-notifications/usecases/notification/consumer.go:L398-L415`). The handler returns an error, and so triggers redelivery, only for an unparseable message, a missing branch ID, a failed custom-app lookup, or a failure reading a certificate that exists.
 
-**Invalid tokens are recorded, not cleaned up.** FCM errors are classified as `UNREGISTERED`, `INVALID_ARGUMENT` or `UNKNOWN` and stored in the log (`communications/cmd/push-notifications/usecases/notification/consumer.go:L588-L605`). No code removes a dead token from the member record. Not found in the analysed repositories.
+**Invalid tokens are recorded, not cleaned up.** FCM errors are classified as `UNREGISTERED`, `INVALID_ARGUMENT` or `UNKNOWN` and stored in the log (`communications/cmd/push-notifications/usecases/notification/consumer.go:L588-L605`). No code removes a dead token from the member record. Not found in the analysed repositories; the `users` service, which owns the device field, was searched on 18 December for cleanup of unregistered or invalid device tokens and has none (it changes the field only on a registration event).
 
 ### C.4 Staff group message and send to devices
 
@@ -148,6 +150,21 @@ Push consent here is read from the Core API member record, not from the schema-b
 
 `sendToDevices` follows the same shape but starts from device tokens, needs an administrator, and applies a roaming-member filter: `communications/cmd/push-notifications/usecases/pushnotification/send_to_devices_service.go:L59-L127`.
 
+**Which implementation receives production traffic.** The route tables read on 18 December answer this for routing. In production the path `/2.3/branches/{branch}/push-notifications/` and below goes to the Core API, and `POST /PushNotifications/sendToDevices` goes to a backend named `php-parity` that is not in the analysed repositories (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1071-L1072`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L261-L278`). The group-message route reaches `push-notifications` only in the table for the other environments (`gf-routing-infra/configs/routes/apigw-routing-non-plat.tfvars:L1425-L1426`). So the steps in the table above describe code that, by these definitions, does not serve production group messages yet; the Core API implementation does. The device and feed routes under `/v3.0` do go to `push-notifications` in production (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1397-L1404`).
+
+**The Core API implementation of the group message** (read on 18 December because it is the one the production table points to):
+
+| # | What the code does | Evidence |
+|---|---|---|
+| 1 | Route for version 2.3, behind a gate that checks the caller may view the branch. The request class is staff only and requires `message`, `overwrite_marketing` and `user_ids` | `api/app/Config/routes/2.3/notifications.php:L6-L16`, `api/app/Glofox/Domain/Notifications/Http/Requests/SendGroupMessageRequest.php:L13-L26` |
+| 2 | One validator: the request is rejected when any selected member belongs to a different namespace than the caller | `api/app/Glofox/Domain/Notifications/Providers/NotificationsServiceProvider.php:L22-L29`, `api/app/Glofox/Domain/Notifications/Validation/Validators/UserNamespaceValidator.php:L27-L41` |
+| 3 | Recipients are the selected members who are active and have a device. Unless `overwrite_marketing` is true, they must also have `receive_marketing` or push consent. The query has no branch condition; step 2 is the only scope check on the member list | `api/app/Glofox/Domain/Notifications/UseCase/SendGroupMessage.php:L36-L48`, `api/app/Glofox/Domain/Notifications/UseCase/SendGroupMessage.php:L70-L79`, `api/app/Glofox/Domain/Users/Repositories/UsersRepository.php:L1021-L1038` |
+| 4 | A feed record is saved per recipient | `api/app/Glofox/Domain/Notifications/UseCase/SendGroupMessage.php:L57-L62` |
+| 5 | Recipients are split into batches of at most 1,000 devices and about 220 KB, and one `MOBILE_NOTIFICATION_INITIATED` event is published per batch. The event carries an `authKey` read from the environment | `api/app/Controller/Component/NotificationComponent.php:L227-L285`, `api/app/Controller/Component/NotificationComponent.php:L31-L34` |
+| 6 | A batch that fails to publish is logged and the later batches are still attempted. The response reports failure with the first error. Nothing retries the failed batch | `api/app/Controller/Component/NotificationComponent.php:L287-L310` |
+
+The consent rule and the bypass flag are the same as in the `push-notifications` handler, so observation A5 in [14](14-security-and-compliance.md) applies to both. From step 5 onward delivery is the path in section C.3. The Core API send-to-devices action has the same shape (`api/app/Controller/PushNotificationsController.php:L612-L682`); its production route points to `php-parity`, so which code serves it is not determinable from the analysed repositories.
+
 Setting `overwriteMarketing=true` bypasses consent. The caller decides; nothing verifies that the content is transactional.
 
 ### C.5 Feed and delivery log
@@ -157,6 +174,8 @@ Setting `overwriteMarketing=true` bypasses consent. The caller decides; nothing 
 | `GET /v3.0/members/{userID}/push-notifications` | Member's in-app feed, paginated | JWT | `communications/cmd/push-notifications/usecases/pushnotification/http.go:L61-L66` |
 | `GET /{apiVersion}/branches/{branchId}/users/{userId}/notifications` | Same feed in the Core API response format | JWT | `communications/cmd/push-notifications/usecases/pushnotification/legacy_http.go:L41-L50` |
 | `GET /v1/status_range/{branchID}/{startDate}/{endDate}` | Delivery log for a branch and date range | **None registered on the route** | `communications/cmd/push-notifications/usecases/notification/http.go:L29-L33` |
+
+No gateway route for `status_range` exists in either gateway repository (keyword search), so by those definitions the unauthenticated route is reachable only from inside the private network: [25](25-gateway-routing-and-exposure.md), section C.
 
 The feed collection has a 14-day TTL, stated in a code comment; the index itself is not created in this repository: `communications/cmd/push-notifications/interfaces/push_notifications_repository.go:L44-L46`.
 
@@ -222,11 +241,15 @@ sequenceDiagram
     participant A as Member app
     participant P as push-notifications API
     participant T as SNS device-registration topic
-    participant U as users service, not provided
+    participant Q as users-standard queue
+    participant U as users standard consumer
+    participant M as Member record
     A->>P: POST v3.0 push-notifications devices
     P->>T: REGISTERED_DEVICES_UPDATED
     P-->>A: 201
-    T-->>U: update member device
+    T->>Q: event
+    Q->>U: receive
+    U->>M: set device if this registration is newer
 ```
 
 ## E. Implementation walkthrough
@@ -285,15 +308,16 @@ Six workers, one message per receive, 30-minute visibility timeout, two containe
 | The whole event, including message text, device tokens and an `authKey` field, is written to the log | `communications/cmd/push-notifications/usecases/notification/consumer.go:L79-L88`, `communications/cmd/push-notifications/domain/notification_entry.go:L168-L198` |
 | The `authKey` carried in the event is never checked by this consumer | `communications/cmd/push-notifications/usecases/pushnotification/mobile_notification_publish.go:L90-L98` |
 | Delivery-log route has no authentication middleware | `communications/cmd/push-notifications/usecases/notification/http.go:L29-L33` |
-| Device registration depends on a service that was not provided | `communications/cmd/push-notifications/usecases/device/service.go:L27-L40` |
-| A second queue in the contract, `notifier-pusher-<env>`, also lists this event | `communications/vendor/github.com/glofoxinc/message-libs-go/consumer/notifier_pusher_notifier_pusher.go:L348`. Whether both are subscribed in production is unknown; see [17](17-unknowns-and-gaps.md) |
+| Device registration is finished by another service, asynchronously. One device per member; the newest registration wins; a failed update is parked without an alarm | `users/cmd/users/internal/device/service.go:L23-L30`, `users/cmd/users/internal/device/internal/repository/repository.go:L40-L71` |
+| `notifier-pusher` also receives this event. It forwards it to partner webhooks that subscribed and sends no push, so there is no second push sender | `gf-app-infra/modules.tf:L641-L654`, `glofox/packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts:L820-L833`. It does mean the push text can leave the platform to a partner endpoint |
+| Staff group messages in production are served by the Core API. A batch that fails to publish there is not retried, and the member list is checked against the caller's namespace, not the branch | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1071-L1072`, `api/app/Controller/Component/NotificationComponent.php:L287-L310`, `api/app/Glofox/Domain/Notifications/Validation/Validators/UserNamespaceValidator.php:L27-L41` |
 
 ## IPS Part C answers for push notifications
 
 | Question | Answer from code |
 |---|---|
 | Providers | Apple APNs with a certificate per app, and Firebase Cloud Messaging through the Firebase Admin SDK with one project. |
-| Token registration and device lifecycle | Member app registers through `push-notifications`; the write to the member record is done by another service. One device per member. No expiry or cleanup logic found. |
+| Token registration and device lifecycle | Member app registers through `push-notifications`; the write to the member record is done by the `users` standard consumer. One device per member, newest registration wins. No expiry or cleanup logic found. |
 | Topics or segments | Not found. Recipients are always explicit device tokens. |
 | Rich content and deep links | Not found. Title and body, plus an iOS `refreshAction` string. |
 | Legacy endpoints left | Yes. Core API response-format routes are re-implemented inside `push-notifications`, and the Core API still declares its own push routes. Which one receives traffic is decided by routing outside these repositories. |

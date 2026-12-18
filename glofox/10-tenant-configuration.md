@@ -2,6 +2,8 @@
 
 Confidence for this document: CONFIRMED unless a row says otherwise.
 
+**Update of 18 December 2026.** Settings found in the added repositories are included: where a member's device is written, what GymSales holds for WhatsApp, the mailing-list and partner settings that `notifier-pusher` reads, audiences, and the infrastructure switches that differ between environments. Changed rows are marked "18 Dec".
+
 ## 1. The tenancy model as the code sees it
 
 | Level | Field in code | What it means | Evidence |
@@ -41,6 +43,8 @@ Anyone who can publish to the commands topic can send as any location. Access to
 | Credit balance | Core DB `message_credits` | Top-ups through Horus and Desk; debits by `communications` and Horus | `communications/cmd/communications/internal/repo/send_sms/repo.go:L29-L56`, `horus/app/src/messages/domain/messageCreditManager.ts:L13-L35` |
 | Monthly credit subscription | Desk DB `sms_credit_subscriptions` | Desk | `gopkg/cmd/desk/domain/sms_credit_subscription.go:L16-L27` |
 | Opt-out and standard-rates wording | Core API dictionary, per location | Written when configuration is copied; editable through Core API | `communications/cmd/communications/internal/dictionary/client.go:L29-L40` |
+| Member phone number in international format (18 Dec) | Core DB `users.metadata.twilio.phone_number` | The `users` service at registration, from the phone number and the country of the member or the location. This is the field `communications` reads for SMS | `users/cmd/users/internal/users/phone_number.go:L10-L33`, `users/cmd/users/internal/users/phone_number.go:L37-L52` |
+| Credentials for the older Horus SMS path (18 Dec) | The same `message_configs` record, read by `notifier-pusher` over an internal `communications` route. If the location has none, default credentials from the runtime's own environment are used | Same as the row above; the defaults are deployment secrets | `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L123-L169`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L62-L94` |
 
 ### Email
 
@@ -60,17 +64,19 @@ Anyone who can publish to the commands topic can send as any location. Access to
 | App bundles per namespace | Core DB `clients` | Not traced | `communications/cmd/communications/internal/repo/clients/repo.go:L18-L29` |
 | APNs certificate per bundle or namespace | S3 | Desk mobile-apps tooling | `gopkg/cmd/desk/usecases/mobileapps/service.go:L80-L87` |
 | Android uses FCM | Core DB `branches.android_uses_fcm` | Not traced | `communications/cmd/communications/internal/model/location.go:L18` |
-| Member device | Core DB `users.device` | Member app through `push-notifications` and the `users` service | [05](05-push-notifications-deep-dive.md) |
+| Member device (18 Dec) | Core DB `users.device`, one device per member | Member app through `push-notifications`; written by the standard consumer of the `users` service, newest registration wins | [05](05-push-notifications-deep-dive.md), `users/cmd/users/internal/device/internal/repository/repository.go:L40-L71` |
 
 ### WhatsApp
 
 | Setting | Stored in | Set by | Evidence |
 |---|---|---|---|
-| Enabled for a location | GymSales (external), read through a status call and cached | GymSales onboarding, not visible | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L147-L162` |
+| Enabled for a location (18 Dec) | GymSales (another product), read through a status call and cached. In GymSales it is a switch on the company plus a WhatsApp number, and the company is linked to the Glofox location identifier | GymSales administrators | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L147-L162`, `gymsales/app/models/company.rb:L614-L616`, `gymsales/app/controllers/api/v1/outbound_messages_controller.rb:L30-L38` |
+| WhatsApp number and its Twilio sub-account (18 Dec) | GymSales | Bought from inside GymSales; needs a Twilio sub-account. A country default number is used when the company has none | `gymsales/app/controllers/companies_controller.rb:L156-L165`, `gymsales/app/services/message_sender/whatsapp.rb:L20-L28` |
+| Delivery status sent back to Glofox (18 Dec) | A feature switch per company in GymSales | Not traced | `gymsales/app/services/glofox_whatsapp_status_forwarder.rb:L27-L39` |
 | WhatsApp channel in the consent schema | Communications DB | Schema assignment | `communications/cmd/communications/internal/usecases/consent/location_consent_service.go:L302-L319` |
 | Monthly allowance (location, corporation or default) | Communications DB `message_allowances` | **No writer found** in these repositories | `communications/cmd/communications/internal/repo/message_allowances/repo.go:L29-L39` |
 | Overage mode | Communications DB `message_overage_settings` | Staff through the overage API | `communications/cmd/communications/internal/usecases/whatsapp/overage/apihandler.go:L16-L46` |
-| Templates | GymSales | Not visible | [06](06-whatsapp-deep-dive.md) |
+| Templates (18 Dec) | GymSales, per company and channel, with a manual approval flag and the provider's content identifier | GymSales administrators | [06](06-whatsapp-deep-dive.md), [28](28-gymsales-side-of-whatsapp.md), section E |
 
 ### Consent
 
@@ -79,6 +85,16 @@ Anyone who can publish to the commands topic can send as any location. Access to
 | Schema assigned to a location | Communications DB `location_consent_schemas` | Internal API and command-line jobs | `communications/cmd/communications/internal/usecases/consent/apihandler.go:L51-L71` |
 | Schema definitions and consent wording | Communications DB `consent_schemas` | Data only. The repository is read-only; no authoring API found | `communications/cmd/communications/internal/repo/consent_schemas/repo.go:L26` |
 | Country to schema mapping | Source code | Engineering change | `communications/cmd/communications/internal/usecases/consent/service.go:L132-L139` |
+
+### Integrations, partners and audiences (added 18 December 2026)
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| Mailing list: list identifier and API key | Core DB, on the location record | An administrator of the location, or platform staff, through a Core API route. Saving also starts a bulk push of the location's users to the list | `api/app/Glofox/Domain/Integrations/Http/Requests/BulkUpdateMailchimpRequest.php:L13-L43`, `api/app/Glofox/Domain/Integrations/Http/IntegrationsController.php:L39-L62` |
+| Mailing list: webhook signing secret | Core DB, on every location that uses the list | Written by `notifier-pusher` when it creates the webhook. A value sent by a client is discarded | `glofox/packages/notifier-pusher/src/Infra/MongoDB/MongoDBBranchRepository.ts:L49-L68`, `api/app/Glofox/Domain/Integrations/Http/IntegrationsController.php:L79-L92` |
+| Partners that receive events: the namespaces they cover, the event types they subscribed to, a signature salt | Core DB `integrators` | Not traced | `glofox/packages/notifier-pusher/adr/0001_purpose.md:L26`, `glofox/packages/notifier-pusher/src/Domain/Task/TriageV2GenericWebhookForwarder.ts:L75-L94` |
+| GymSales member sync for a namespace | Core DB `integrators`, an entry for GymSales that lists the namespace | Not traced | `glofox/packages/notifier-pusher/src/Domain/Task/GymSalesUserNotify.ts:L55-L121` |
+| Audiences: saved filter sets per location, plus defaults shared by all | The `audiences` service, collection `audiences` | Staff through the audiences API | `member-aggregate/cmd/audiences/domain/audience_response.go:L3-L18`, `member-aggregate/cmd/audiences/api/audiences.go:L66-L87`, `member-aggregate/cmd/audiences/repository/audiences_repository.go:L56-L64` |
 
 ## 4. Tenant-specific logic written into code
 
@@ -106,11 +122,23 @@ Flags are evaluated per location through the internal flag service (Iris).
 | `is-gymsales-whatsapp-check-enabled` | Makes WhatsApp visible in the consent schema only when GymSales reports it enabled | `communications/pkg/flag/interfaces/flags.go:L10` |
 | `is-unread-sms-conversations-enabled` | Unread tracking for SMS conversations | `communications/pkg/flag/interfaces/flags.go:L11` |
 | `is-unread-whatsapp-conversations-enabled` | Unread tracking for WhatsApp conversations | `communications/pkg/flag/interfaces/flags.go:L12` |
-| `are-twilio-notify-services-creation-enabled` | Creates Twilio Notify services during SMS provisioning | `communications/pkg/flag/interfaces/flags.go:L13` |
+| `are-twilio-notify-services-creation-enabled` | Creates Twilio Notify services during SMS provisioning. These are the services the older Horus path sends through ([26](26-notifier-pusher-and-horus-sms.md)) | `communications/pkg/flag/interfaces/flags.go:L13` |
 | `is-custom-app-push-skip-enabled` | Custom-app exclusion for push | `communications/pkg/flag/interfaces/flags.go:L14` |
 | `is-unsubscribe-confirmation-page-enabled` | Confirmation page on unsubscribe `GET` | `communications/pkg/flag/interfaces/flags.go:L15` |
 
 Flag values per location live in the flag service and were not inspected.
+
+Switches found in the services and infrastructure read on 18 December 2026:
+
+| Switch | Where it is evaluated | Effect | Evidence |
+|---|---|---|---|
+| `is-mailchimp-webhook-url-without-secret-enabled` | `notifier-pusher`, per location | Registers the mailing-list webhook address without the shared secret in its query string | `glofox/packages/notifier-pusher/src/Domain/Task/MailchimpWebhookCreate.ts:L97-L109` |
+| A per-company status switch in GymSales | GymSales | Sends WhatsApp delivery statuses to Glofox | `gymsales/app/services/glofox_whatsapp_status_forwarder.rb:L27-L39` |
+| Priority email queue creation | Infrastructure definition, per environment | The queue exists in production and development, not in staging | `gf-app-infra/configs/platform.tfvars:L142`, `gf-app-infra/configs/development.tfvars:L60` |
+| Priority email consumer | Deployment variable of `communications` | On in production | `communications/.circleci/deployment-config/communications-consumer/platform.tfvars:L40` |
+| Topic archive | Infrastructure definition, per environment | On in production | [24](24-messaging-infrastructure-and-alerting.md), section F |
+
+These are environment or product switches, not settings a customer can change.
 
 ## 6. Environment-level configuration
 
@@ -128,7 +156,7 @@ Service-wide settings for `communications` come from one YAML file overlaid with
 | BeeFree, Azure OpenAI, Iris, GymSales, Slack, Twilio | Hosts and credentials | `communications/cmd/communications/config/config.yaml:L97-L118` |
 | Runtime switches | Consumers enabled; priority email consumer enabled | `communications/cmd/communications/internal/runtimeflags/flags.go:L8-L30` |
 
-Seven deployment environments have variable files: `development`, `environment`, `feature`, `platform`, `staging`, `starwars`, `terminator` (`communications/.circleci/deployment-config/communications/platform.tfvars:L4-L9` for the production-like one). All are in one AWS region in these files. Whether other regions exist is not visible.
+Seven deployment environments have variable files: `development`, `environment`, `feature`, `platform`, `staging`, `starwars`, `terminator` (`communications/.circleci/deployment-config/communications/platform.tfvars:L4-L9` for the production-like one). All are in one AWS region in these files. Whether other regions exist is not visible. Queue, topic, bucket and alarm settings per environment come from the infrastructure repositories and are described in [24](24-messaging-infrastructure-and-alerting.md).
 
 ## 7. Onboarding a location for SMS, as far as code shows
 
@@ -165,6 +193,7 @@ The registration steps that follow (regulatory bundles, toll-free verification, 
 | Item | Status |
 |---|---|
 | A self-service screen for customers to configure sender IDs or domains | NOT FOUND. Front ends were not provided |
-| Per-tenant rate limits or send quotas for email, SMS or push | NOT FOUND. WhatsApp has a monthly allowance; SMS has a credit balance |
-| Per-tenant data residency or region routing | NOT FOUND |
+| Per-tenant rate limits or send quotas for email, SMS or push | NOT FOUND. WhatsApp has a monthly allowance; SMS has a credit balance. `automations` caps the recipients of one workflow trigger run, with platform-wide values and not per tenant ([23](23-automations-send-decisions.md), section G) |
+| Per-tenant data residency or region routing | NOT FOUND, also in the gateway and infrastructure repositories read on 18 December: a route chooses its backend by path and, for some routes, by HTTP method, never by tenant (`gf-routing-infra/modules/http-apigw-routes/variables.tf:L6-L17`; [25](25-gateway-routing-and-exposure.md)) |
+| Per-tenant throttling at the gateway | NOT FOUND. The public gateway has one default throttle for all callers ([25](25-gateway-routing-and-exposure.md), section C) |
 | Per-tenant provider choice | NOT FOUND |

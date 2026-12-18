@@ -1,6 +1,8 @@
 # 03 — SMS deep dive
 
-Confidence for this document: CONFIRMED for everything inside `communications`, `horus` and `gopkg`. PARTIALLY VERIFIED where a flow ends in a repository that was not provided; those points are marked.
+Confidence for this document: CONFIRMED for everything inside `communications`, `horus`, `gopkg` and, since 18 December 2026, `notifier-pusher`.
+
+**Update, 18 December 2026.** The older Horus path is now traced to the provider. Its sender is `notifier-pusher`, which calls Twilio Notify. Section D.5 is rewritten, and the full description is in [26](26-notifier-pusher-and-horus-sms.md). The queue settings behind the retries are in [24](24-messaging-infrastructure-and-alerting.md).
 
 ## A. Functional overview
 
@@ -18,7 +20,7 @@ Confidence for this document: CONFIRMED for everything inside `communications`, 
 | Staff in dashboard or pro app | `POST /communications/v1/sms/send` | `MANUAL_SMS` |
 | Automation workflow | `SendSMSV1` command, initiator `WORKFLOW` | `AMPLIFY_SMS` or none |
 | Automation campaign | `SendSMSV1` command, initiator `CAMPAIGN` | `MANUAL_SMS` |
-| Legacy path | Horus `POST /branches/:branchId/messages` publishes `SMS_TRIGGERED` | n/a |
+| Older path | Horus `POST /branches/:branchId/messages` publishes `SMS_TRIGGERED`; `notifier-pusher` sends it through Twilio Notify | Marketing or transactional, in the event |
 
 **Business scenarios supported by code.** Marketing and transactional sends with different Twilio messaging services, automatic opt-out wording, pay-per-segment credits, two-way conversations with unread tracking, STOP and START keyword handling, delivery receipts, and country-specific sender registration.
 
@@ -41,6 +43,8 @@ Confidence for this document: CONFIRMED for everything inside `communications`, 
 | Credit top-ups and bundles | `horus` | Purchases credits, exposes balance and reports | `horus/app/src/messages/domain/messageCreditManager.ts:L13-L35` |
 | Desk SMS use cases | `gopkg` | Support-staff tooling for enablement and sender setup | `gopkg/cmd/desk/usecases/sms/http.go:L38-L110` |
 | Desk Twilio client | `gopkg` | A second, independent Twilio integration | `gopkg/pkg/clients/sms/interfaces/twilio/client.go:L73-L74` |
+| Twilio runtime of `notifier-pusher` | `glofox` | Sender of the older Horus path. A third Twilio integration, on the Notify product | `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L28-L89` |
+| Phone formatting at registration | `users` | Writes the international-format number that the send service reads | `users/cmd/users/internal/users/phone_number.go:L10-L52` |
 
 ```mermaid
 flowchart TB
@@ -208,7 +212,7 @@ Desk exposes eighteen SMS routes of its own (`gopkg/cmd/desk/usecases/sms/http.g
 | Purchasing | Bundles priced per country; top-up requests stored; credits added. All in Horus | `horus/app/src/messages/services/messageService.ts:L50-L56`, `horus/app/src/messages/domain/messageCreditManager.ts:L13-L25` |
 | Recurring allocation | `sms_credit_subscriptions` with `monthly_credits` in Desk | `gopkg/cmd/desk/domain/sms_credit_subscription.go:L16-L27` |
 | Invoicing | Not found in the analysed repositories. Horus offers a CSV download of top-ups | `horus/app/src/messages/services/messageService.ts:L26-L30` |
-| Refund on non-delivery | Not found. Credits are refunded only when the Twilio API call itself fails, not when Twilio later reports the message undelivered | `communications/cmd/communications/internal/usecases/sendsms/service.go:L200-L220` |
+| Refund on non-delivery | Not found in `communications`: credits are refunded only when the Twilio API call itself fails, not when Twilio later reports the message undelivered. The older Horus path has a route on which a caller holding an API key reports a failed message; Horus then marks the transaction failed and refunds its credits. The caller is the Twilio runtime of `notifier-pusher`, when its Twilio call fails (`glofox/packages/notifier-pusher/src/Infra/Http/HorusMessageFailureHttpClient.ts:L14-L32`) | `communications/cmd/communications/internal/usecases/sendsms/service.go:L200-L220`, `horus/app/src/messages/routes/apiKeyAuthenticated/v1/messages.ts:L13-L21`, `horus/app/src/messages/services/messageReportsService.ts:L16-L21` |
 
 How the monthly allocation in `sms_credit_subscriptions` is applied to the balance was not traced; no scheduler for it was found in Desk's SMS use cases.
 
@@ -321,6 +325,8 @@ sequenceDiagram
 
 ### D.5 Legacy Horus path (boundary unknown)
 
+*Rewritten on 18 December 2026. The heading keeps its old name so that links still work; the boundary is no longer unknown.*
+
 ```mermaid
 sequenceDiagram
     participant D as Client
@@ -328,7 +334,8 @@ sequenceDiagram
     participant C as communications internal API
     participant M as MongoDB
     participant S as SNS events topic
-    participant X as notifier-pusher, not provided
+    participant X as notifier-pusher
+    participant TN as Twilio Notify
     D->>H: POST branches id messages
     H->>M: select users with a valid phone
     H->>C: POST users consent-status retrieve, channel sms
@@ -336,12 +343,19 @@ sequenceDiagram
     H->>M: consume credits
     H->>S: SMS_TRIGGERED with phone list and body
     H->>M: insert message_transactions
-    S-->>X: consumed per shared contract
-    X-->>H: POST messages failure, per a code comment
-    Note over X: Implementation not available. Whether this path still runs in production is unknown.
+    S-->>X: triage, then the Twilio runtime
+    X->>C: GET SMS configuration of the location
+    C-->>X: account, auth token, Notify service
+    X->>TN: one notification for all phone numbers
+    TN-->>H: status callbacks
+    X-->>H: POST messages failure, only if the Twilio call failed
 ```
 
-Horus filters recipients by SMS consent through the `communications` bulk consent-status route before it publishes (`horus/app/src/messages/types/messageableUserFilter.ts:L67-L87`). The event then carries phone numbers, so whatever consumes it does not need to check consent again. A failure-reporting route and a code comment point to a separate "Notifier service" as that consumer (`horus/app/src/messages/routes/apiKeyAuthenticated/v1/messages.ts:L13-L21`, `horus/app/src/messages/routes/nonAuthenticated/messageReports.ts:L61`). PARTIALLY VERIFIED.
+Horus filters recipients by SMS consent through the `communications` bulk consent-status route before it publishes (`horus/app/src/messages/types/messageableUserFilter.ts:L67-L87`). The event then carries phone numbers and the text (`glofox/packages/domain-events/src/event/SMSTriggeredEventPayloadInterface.ts:L3-L12`).
+
+`notifier-pusher` consumes it in two steps. A triage runtime re-publishes the event with a label; the Twilio runtime reads the labelled copy, asks `communications` for the location's Twilio credentials, and creates one Twilio Notify notification for all recipients, with a status callback that points back at Horus (`glofox/packages/notifier-pusher/src/Domain/Task/TriageIntegrationForwarder.ts:L40-L57`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L40-L72`). The sender checks no consent of its own. If the Twilio call fails it reports the failure to Horus, which refunds the credits (`glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L78-L84`).
+
+The path is deployed in production with two containers for the Twilio runtime, and the Horus routes are in the production route table (`glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L5-L6`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L345-L439`). Whether it still carries traffic is not in code; see [17 §2](17-unknowns-and-gaps.md). A side-by-side comparison of the two SMS paths is in [26](26-notifier-pusher-and-horus-sms.md), section D.1.
 
 ## E. Implementation walkthrough
 
@@ -376,15 +390,17 @@ Everything is constructed by hand in `main`. The SMS wiring is at `communication
 
 | Limitation | Evidence |
 |---|---|
-| No deduplication on redelivery; two failure points after money or message has moved | `communications/cmd/communications/internal/usecases/sendsms/service.go:L164-L194` |
-| No rate limiting, throttling or scheduling in the send path | Not found in the analysed repositories |
-| No quiet hours | Not found in the analysed repositories |
+| No deduplication on redelivery in `communications`; two failure points after money or message has moved. Sends requested by `automations` have a guard upstream, see [23](23-automations-send-decisions.md) | `communications/cmd/communications/internal/usecases/sendsms/service.go:L164-L194` |
+| No rate limiting or throttling. No scheduling in the `communications` send path; delays and scheduled campaign messages are decided in `automations` | Not found by a search of the first five repositories. The gateways in front of the send API have one default throttle and nothing per tenant: [25](25-gateway-routing-and-exposure.md). See also [23](23-automations-send-decisions.md) |
+| Quiet hours only for event-driven automations | `communications` has none. `automations` can hold an instant event trigger outside 09:00 to 20:00 location time. Staff sends, campaigns and scheduled triggers are not covered: `automations/triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java:L237-L260` |
 | Suffix text only requested in English | `communications/cmd/communications/internal/repo/send_sms/repo.go:L84` |
 | No-consent outcomes leave no record | `communications/cmd/communications/internal/usecases/sendsms/handler.go:L126-L135` |
 | Outbound conversation history depends on a live Twilio call | `communications/cmd/communications/internal/usecases/conversations/service.go:L106-L135` |
 | Twilio credentials per location stored in the application database | `communications/cmd/communications/internal/repo/configuration/repo.go:L56-L76` |
 | Hardcoded Twilio identifiers for one shared account | `communications/cmd/communications/internal/repo/configuration/repo.go:L24-L30` (values not reproduced) |
 | Two parallel provisioning implementations | `communications` and `gopkg/pkg/clients/sms` |
+| Two parallel send implementations on two Twilio products. The older one uses Twilio Notify, for which Twilio has announced an end date (external source, see [26](26-notifier-pusher-and-horus-sms.md), section D.3) | `communications/cmd/communications/internal/twilio/sms.go:L58-L74`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L66-L72` |
+| A failing command is tried twice, two minutes apart, then parked in a dead-letter queue. Nothing replays it | `gf-app-infra/modules.tf:L2299-L2310`, `gf-app-infra/modules/sqs/variables.tf:L47-L51` |
 
 ## IPS Part C answers for SMS
 

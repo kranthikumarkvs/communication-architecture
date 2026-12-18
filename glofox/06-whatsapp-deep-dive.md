@@ -1,12 +1,16 @@
 # 06 — WhatsApp deep dive
 
-Confidence for this document: CONFIRMED for everything inside `communications` and `automations`. Everything behind the GymSales API is NOT FOUND in the analysed repositories.
+Confidence for this document: CONFIRMED for everything inside `communications` and `automations`.
+
+**Update of 18 December 2026.** The first version of this document ended at the call to GymSales, because the GymSales source was not available. A clone of that repository has now been read for the WhatsApp path only, and [28](28-gymsales-side-of-whatsapp.md) describes it. The statements below that depended on it are corrected and marked "GymSales". References that start with `gymsales/` are relative to that separate clone.
 
 ## A. Functional overview
 
 **What it does.** Lets staff and automations send WhatsApp messages to members, either free text or an approved template, shows two-way conversations in the dashboard, applies a monthly message allowance per location, and updates WhatsApp consent when a member replies with a keyword.
 
 **The most important fact.** Glofox does not talk to Meta or to Twilio for WhatsApp. Every WhatsApp operation is an HTTP call to **GymSales**, a separate system reached at a configured host with a bearer API key (`communications/cmd/communications/internal/gymsales/client.go:L22-L28`, `communications/cmd/communications/config/config.yaml:L108-L112`). Number onboarding, template approval, the WhatsApp Business provider, the 24-hour session rule and message storage all sit behind that boundary.
+
+**What sits behind the boundary (GymSales).** GymSales sends through **Twilio**, with one Twilio sub-account per WhatsApp number. It enforces the 24-hour session rule, stores the message text, and sends its own consent notice before the first message to a new recipient (`gymsales/app/workers/external_whatsapp_sender_worker.rb:L75-L96`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L115-L141`, `gymsales/app/models/external_whatsapp.rb:L83-L86`, `gymsales/app/models/external_whatsapp.rb:L135-L172`). So for WhatsApp the chain is Glofox, then GymSales, then Twilio, then the WhatsApp network.
 
 **Who initiates a send.**
 
@@ -57,7 +61,7 @@ flowchart TB
     CORE["Core API"]
     MDB[("Communications DB<br/>allowances, counters, overage")]
     GS["GymSales API"]
-    META["WhatsApp provider<br/>not visible"]
+    META["Twilio<br/>called by GymSales"]
 
     DASH --> API --> PROC --> TOPIC
     AUTO --> TOPIC
@@ -68,7 +72,7 @@ flowchart TB
     SVC --> GS
     DASH --> CONV --> GS
     DASH --> TPL --> GS
-    GS -.-> META
+    GS --> META
     GS -. "inbound message" .-> WH --> CORE
 ```
 
@@ -98,7 +102,7 @@ The API publishes one `SEND_WHATSAPP` command per user and reports accepted and 
 
 - Templates are owned by GymSales. Glofox lists them (`GET /api/v1/templates`) and fetches one by ID at send time: `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L694-L707`.
 - A template body may contain tokens in square brackets. Only three are accepted: member first name, branch name and branch email (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L756-L763`). Values are sent to GymSales as ordered variables.
-- Template creation, submission and approval: Not found in the analysed repositories.
+- Template creation, submission and approval: not found in the Glofox repositories. In GymSales a template counts as approved when an administrator has ticked an approval flag and entered the provider's content identifier; no code asks Twilio for the approval status, and a template without the identifier fails at send time (`gymsales/app/controllers/admin/templates_controller.rb:L29`, `gymsales/app/controllers/templates_controller.rb:L149`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L75-L96`). See [28](28-gymsales-side-of-whatsapp.md), section E.
 
 ### C.4 Allowance, usage and overage
 
@@ -115,9 +119,9 @@ The allowances repository only reads (`communications/cmd/communications/interna
 
 ### C.5 Conversations and the messaging window
 
-Conversation lists and message history are fetched live from GymSales and joined with member profiles from Core API (`communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L79-L116`). Glofox stores no WhatsApp message bodies.
+Conversation lists and message history are fetched live from GymSales and joined with member profiles from Core API (`communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L79-L116`). Glofox stores no WhatsApp message bodies. GymSales stores them in its own table, and no clean-up job for that table was found (`gymsales/db/schema.rb:L984-L1006`; [28](28-gymsales-side-of-whatsapp.md), section G).
 
-`GET …/users/{user_id}/messaging-window` returns the time of the newest inbound message so the dashboard can show whether a free-text reply is still allowed (`communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L114-L122`). The send path does **not** enforce a session window. If a free-text message is sent outside the window, the rejection has to come from GymSales as a 4xx, which the send path treats as a soft skip.
+`GET …/users/{user_id}/messaging-window` returns the time of the newest inbound message so the dashboard can show whether a free-text reply is still allowed (`communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L114-L122`). The Glofox send path does **not** enforce a session window itself. GymSales does: a free-text message is rejected with HTTP 422 unless the recipient wrote to that location in the last 24 hours, and templates are exempt (`gymsales/app/controllers/api/v1/outbound_messages_controller.rb:L114-L128`, `gymsales/app/models/external_whatsapp.rb:L83-L86`). The Glofox send path treats that answer as a soft skip and gives the allowance slot back (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L591-L603`). The staff user is not told that the message was not sent.
 
 ### C.6 Inbound messages and consent keywords
 
@@ -129,7 +133,7 @@ Conversation lists and message history are fetched live from GymSales and joined
 | 4 | The member is loaded, must be active and must belong to the location | `communications/cmd/communications/internal/usecases/webhook/inbound_whatsapp/service.go:L82-L106` |
 | 5 | Every WhatsApp purpose in the location's schema is set to the new value through the Core API consent endpoint | `communications/cmd/communications/internal/usecases/webhook/inbound_whatsapp/service.go:L122-L148` |
 
-Inbound message content is not stored by Glofox.
+Inbound message content is not stored by Glofox. GymSales stores it and passes every text reply on; it does not interpret keywords itself (`gymsales/app/workers/external_incoming_whatsapp_worker.rb:L33-L42`). The consent notice that GymSales sends on first contact tells the recipient to reply STOP, so that notice and the keyword handling in the table above are two halves of one opt-out mechanism that live in two products.
 
 ## D. Sequence diagrams
 
@@ -199,6 +203,8 @@ The outbound request carries: message type (text or template), channel WhatsApp,
 
 The client retries a 5xx up to three times with a 200 ms linear back-off, reusing one `Idempotency-Key` for those attempts (`communications/cmd/communications/internal/gymsales/client.go:L116-L146`). The key is a fresh UUID for each call to the function, so a queue redelivery of the same command uses a **different** key. A message that GymSales accepted but whose handler then failed can be sent twice.
 
+GymSales does not read the key at all: a keyword search of its application code, route file and schema finds only an unused error helper (`gymsales/app/controllers/concerns/external_api_error_handler.rb:L50-L52`). The three client retries are therefore not protected either. A retry after a 5xx or a timeout on a request that GymSales had in fact stored creates a second message. This was read from the code and not tested.
+
 ### Status caching
 
 GymSales enablement per location is cached in process (`communications/cmd/communications/init.go:L327-L334`). `limit_reached` is recalculated on every status call (`communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L147-L162`).
@@ -222,10 +228,12 @@ GymSales enablement per location is cached in process (`communications/cmd/commu
 
 | Limitation | Evidence |
 |---|---|
-| No delivery or read status. The only outcome known to Glofox is whether GymSales stored the message | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L622-L637` |
+| No delivery or read status in Glofox. The only outcome known to Glofox is whether GymSales stored the message. GymSales records delivery and read status and can forward it, behind a per-company switch, but `communications` has no receiving route at the analysed commit | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L622-L637`, `gymsales/app/services/glofox_whatsapp_status_forwarder.rb:L27-L39`; [28](28-gymsales-side-of-whatsapp.md), section F |
 | No outbound message record in a Glofox database | Not found. Only an interaction and a usage count are written |
-| Session window not enforced on send | `communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L114-L122` |
-| Duplicate send possible on redelivery | `communications/cmd/communications/internal/gymsales/client.go:L116-L146` |
+| Session window enforced by GymSales, not by Glofox. A rejected free-text message is a silent skip on the Glofox side | `communications/cmd/communications/internal/usecases/whatsapp/conversations/service.go:L114-L122`, `gymsales/app/controllers/api/v1/outbound_messages_controller.rb:L114-L128` |
+| Duplicate send possible on redelivery and on client retry; GymSales ignores the idempotency key | `communications/cmd/communications/internal/gymsales/client.go:L116-L146`, `gymsales/app/controllers/concerns/external_api_error_handler.rb:L50-L52` |
+| GymSales sends its own consent notice before the first message to a new recipient. Glofox neither requests nor records it, and GymSales' count of billable messages includes it | `gymsales/app/models/external_whatsapp.rb:L126-L130`, `gymsales/app/queries/outbound_whatsapp_usage.rb:L26-L40` |
+| A failure inside GymSales after it answered "accepted" (no number, a provider rejection, a failed consent notice) does not reach Glofox at the analysed commits: the status forward has no receiving route, and the Glofox client never asks for a message's status. The allowance slot stays used | `gymsales/app/workers/external_whatsapp_sender_worker.rb:L143-L167`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L169-L182`; [28](28-gymsales-side-of-whatsapp.md), sections D.1 and F |
 | 4xx from GymSales is dropped silently; the staff user is not told | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L591-L604` |
 | Three template variables only | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L756-L763` |
 | Allowance provisioning and overage billing | Not found in the analysed repositories |
@@ -235,8 +243,8 @@ GymSales enablement per location is cached in process (`communications/cmd/commu
 
 | Question | Answer from code |
 |---|---|
-| Direct to Meta or through a provider | Neither is visible. Glofox calls the GymSales HTTP API; what GymSales uses is outside these repositories. |
-| Template approval flow | Not found. Glofox only reads the template list from GymSales. |
-| Session window rules | Displayed to staff, not enforced in the send path. |
+| Direct to Meta or through a provider | Through a provider, one step removed. Glofox calls the GymSales HTTP API; GymSales sends through Twilio with one sub-account per WhatsApp number. See [28](28-gymsales-side-of-whatsapp.md), section C. |
+| Template approval flow | Held in GymSales as a manual approval flag plus the provider's content identifier. No code reads the approval status from the provider. Glofox only reads the template list. |
+| Session window rules | Displayed to staff by Glofox; enforced by GymSales for free text (24 hours since the recipient's last inbound message). Templates are exempt. |
 | Customer adoption and feedback | Not derivable from source. |
 | Credit or limit rules | Monthly included-message allowance per location, corporation or default; overage mode `off` or `unlimited`; atomic usage counter. No pricing or billing code. |

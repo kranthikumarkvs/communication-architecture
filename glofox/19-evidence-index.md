@@ -2,6 +2,8 @@
 
 A central list of the findings that matter most, each tied to one primary source. The deep dives carry many more references; this index is the short list to check first.
 
+*Extended on 18 December 2026 with the records for the repositories added that day: infrastructure, gateways, the older SMS path and `notifier-pusher`, the mailing-list link, the users and auth services, audiences, the GymSales side of WhatsApp and the Core API group push. Ten earlier records were updated where an added repository answered their stated limitation.*
+
 ## How to read an entry
 
 Each record uses the same nine fields.
@@ -10,7 +12,7 @@ Each record uses the same nine fields.
 |---|---|
 | Finding | The statement being supported |
 | Explanation | What the source shows |
-| Repository | One of the five analysed repositories |
+| Repository | One of the analysed repositories |
 | File | Path inside that repository |
 | Function/Class | The symbol to look for |
 | Line Reference | Lines at the pinned commit (see the [README](README.md)) |
@@ -18,25 +20,25 @@ Each record uses the same nine fields.
 | Confidence | CONFIRMED, PARTIALLY VERIFIED, CONTEXT ONLY or NOT FOUND |
 | Limitations | What this source does not prove |
 
-To open a source: join Repository and File under the `glofoxinc/` folder and go to the line range.
+To open a source: join Repository and File under the `glofoxinc/` folder and go to the line range. Records whose repository is `gymsales` are in the separate `gymsales` clone, which belongs to another product.
 
 ## Summary
 
-97 records.
+169 records.
 
 | Confidence | Records |
 |---|---|
-| CONFIRMED | 86 |
-| PARTIALLY VERIFIED | 5 |
+| CONFIRMED | 156 |
+| PARTIALLY VERIFIED | 6 |
 | CONTEXT ONLY | 5 |
-| NOT FOUND | 1 |
+| NOT FOUND | 2 |
 
 | Evidence type | Records |
 |---|---|
-| Direct code implementation | 84 |
-| Configuration | 1 |
+| Direct code implementation | 139 |
+| Configuration | 4 |
 | Automated test | 1 |
-| Infrastructure definition | 3 |
+| Infrastructure definition | 17 |
 | Documentation | 2 |
 | Meeting transcript | 6 |
 
@@ -60,6 +62,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | S-08 | SMS | Horus has a second SMS send path that publishes an event instead of calling Twilio | PARTIALLY VERIFIED | [03](03-sms-deep-dive.md) |
 | S-09 | SMS | Desk carries its own Twilio client | CONFIRMED | [09](09-provider-integrations.md) |
 | S-10 | SMS | One corporate group's shared Twilio set-up is written into code | CONFIRMED | [10](10-tenant-configuration.md) |
+| S-11 | SMS | Horus refunds credits when a caller reports a failed message | CONFIRMED | [03](03-sms-deep-dive.md) |
 | M-01 | Email | One handler orchestrates an email send | CONFIRMED | [04](04-email-deep-dive.md) |
 | M-02 | Email | Email consent is read from the Core API member record | CONFIRMED | [07](07-consent-management-deep-dive.md) |
 | M-03 | Email | The SendGrid sub-user is chosen by environment, sender type and corporate ID | CONFIRMED | [04](04-email-deep-dive.md) |
@@ -80,11 +83,13 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | P-07 | Push | The delivery-log route has no authentication middleware | CONFIRMED | [14](14-security-and-compliance.md) |
 | P-08 | Push | Device registration only publishes an event | PARTIALLY VERIFIED | [05](05-push-notifications-deep-dive.md) |
 | P-09 | Push | The APNs certificate is chosen by namespace, then by bundle | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
+| P-10 | Push | The Core API group message applies the same consent rule and the same bypass flag as the newer handler | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
+| P-11 | Push | A batch that fails to publish in the Core API push sender is logged and not retried | CONFIRMED | [05](05-push-notifications-deep-dive.md) |
 | W-01 | WhatsApp | WhatsApp is sent through the GymSales HTTP API | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-02 | WhatsApp | One function orchestrates a WhatsApp send with soft skips | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-03 | WhatsApp | A monthly allowance is reserved before each send | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-04 | WhatsApp | The idempotency key is new for each handler run | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| W-05 | WhatsApp | The session window is reported, not enforced | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
+| W-05 | WhatsApp | The session window is reported by Glofox, not enforced by it | CONFIRMED | [06](06-whatsapp-deep-dive.md) |
 | W-06 | WhatsApp | The inbound webhook is verified with an HMAC and a freshness window | CONFIRMED | [14](14-security-and-compliance.md) |
 | W-07 | WhatsApp | No code writes allowance records | CONFIRMED | [10](10-tenant-configuration.md) |
 | C-01 | Consent | Consent is modelled as channel by purpose | CONFIRMED | [07](07-consent-management-deep-dive.md) |
@@ -116,7 +121,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | D-06 | Data | Consent history records IP addresses, actor and source | CONFIRMED | [11](11-data-storage-and-models.md) |
 | R-01 | Reliability | A handler error returns the command to the queue; success deletes it | CONFIRMED | [12](12-reliability-and-error-handling.md) |
 | R-02 | Reliability | Consumers read ten messages with a 120-second visibility, and use the same value after a failure | CONFIRMED | [12](12-reliability-and-error-handling.md) |
-| R-03 | Reliability | Dead-letter queues and attempt limits for the communications queues | NOT FOUND | [17](17-unknowns-and-gaps.md) |
+| R-03 | Reliability | A queue allows two receives by default; the next failure moves the message to a dead-letter queue | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
 | R-04 | Reliability | The push consumer changes visibility only for a typed retryable error | CONFIRMED | [12](12-reliability-and-error-handling.md) |
 | R-05 | Reliability | A priority email consumer exists; no publisher of priority email was found | PARTIALLY VERIFIED | [17](17-unknowns-and-gaps.md) |
 | X-01 | Security | Internal routes share one API key | CONFIRMED | [14](14-security-and-compliance.md) |
@@ -128,13 +133,82 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | K-02 | Cross-repository | The Core API calls internal `communications` routes | CONFIRMED | [15](15-cross-repository-dependencies.md) |
 | K-03 | Cross-repository | Horus calls internal `communications` routes | CONFIRMED | [15](15-cross-repository-dependencies.md) |
 | K-04 | Cross-repository | Desk proxies SMS configuration requests to `communications` | CONFIRMED | [15](15-cross-repository-dependencies.md) |
-| K-05 | Cross-repository | A `notifier-pusher` service consumes many platform events | PARTIALLY VERIFIED | [17](17-unknowns-and-gaps.md) |
+| K-05 | Cross-repository | A `notifier-pusher` service consumes many platform events | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
 | K-06 | Cross-repository | One GitHub team owns the `communications` repository | CONFIRMED | [17](17-unknowns-and-gaps.md) |
 | O-01 | Other capabilities | In-app announcements are served by `communications` from the monolith's collection | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
 | O-02 | Other capabilities | Content moderation is an internal route backed by Azure OpenAI | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
 | L-01 | Templates | Transactional email templates have defaults and per-location overrides | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
 | L-02 | Templates | Automation email templates are stored by `automations` | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
 | L-03 | Templates | `automations` and `communications` keep separate token lists | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
+| U-01 | Automation decisions | Quiet hours exist for instant event triggers in `automations` | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-02 | Automation decisions | A held trigger is stored and run the next morning | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-03 | Automation decisions | Payment-failed triggers must use quiet hours | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-04 | Automation decisions | A workflow action is skipped when the trigger already messaged the recipient | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-05 | Automation decisions | A campaign action is skipped when the campaign message already reached the recipient | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-06 | Automation decisions | How far back an earlier send counts depends on the target type | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-07 | Automation decisions | The execution record is written after the send, and a failure to write it is swallowed | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-08 | Automation decisions | A workflow trigger run is cancelled above a recipient limit | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-09 | Automation decisions | Recipient limits are platform-wide settings | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-10 | Automation decisions | Campaign audiences come from the `member-aggregate` service | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-11 | Automation decisions | `member-aggregate` is called over HTTP, filtered by audience ID | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-12 | Automation decisions | An enterprise campaign becomes one campaign per location | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-13 | Automation decisions | Scheduled campaign messages are picked up every two minutes | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-14 | Automation decisions | A failing listener rethrows so that the queue delivers the message again | CONFIRMED | [23](23-automations-send-decisions.md) |
+| U-15 | Automation decisions | A dead-letter-queue triage tool exists in `automations` | PARTIALLY VERIFIED | [23](23-automations-send-decisions.md) |
+| V-01 | Core API transactional | The Core API registers listeners that send transactional mail on business events | CONFIRMED | [04](04-email-deep-dive.md) |
+| V-02 | Core API transactional | The Core API has 22 transactional message identifiers | CONFIRMED | [04](04-email-deep-dive.md) |
+| V-03 | Core API transactional | Password-reset mail is started by the Core API and sent as system mail | CONFIRMED | [04](04-email-deep-dive.md) |
+| V-04 | Core API transactional | Core API transactional mail is rendered in the location's language | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
+| V-05 | Core API transactional | Bank-account notices go to the location's administrators | CONFIRMED | [04](04-email-deep-dive.md) |
+| I-01 | Infrastructure | Each `communications` queue is subscribed to a topic with a filter on the event name | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-02 | Infrastructure | A dead-letter queue is created for every queue and keeps messages for 14 days | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-03 | Infrastructure | The priority email queue accepts only commands whose attribute `message_group` is `high-priority` | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-04 | Infrastructure | The priority email queue is created in production | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-05 | Infrastructure | Production sends a copy of topic messages to an HTTP endpoint through a delivery stream | PARTIALLY VERIFIED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-06 | Infrastructure | The attachment bucket expires every object after seven days | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-07 | Infrastructure | The reporting database has storage encryption switched on and is not publicly reachable | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-08 | Infrastructure | A queue alarm fires on the age of the oldest message | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
+| I-09 | Infrastructure | Alarms for the WhatsApp, email-to-address and new-member queues | NOT FOUND | [24](24-messaging-infrastructure-and-alerting.md) |
+| G-01 | Gateways | The public gateway forwards `/communications/v1` and `/communications/v2` to the service | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| G-02 | Gateways | The routing gateways check only a header that proves the call came through the front door | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| G-03 | Gateways | In production the member consent path and the webhook path go to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| G-04 | Gateways | In production the transactional template paths go to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| G-05 | Gateways | In production the staff group-push path goes to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| G-06 | Gateways | In production the registration path goes to the Core API | CONFIRMED | [25](25-gateway-routing-and-exposure.md) |
+| H-01 | Older SMS path and notifier-pusher | `notifier-pusher` is one code base started as several runtimes | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-02 | Older SMS path and notifier-pusher | The Twilio runtime sends the SMS of the Horus path through Twilio Notify | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-03 | Older SMS path and notifier-pusher | The Twilio task reads the location's SMS configuration from an internal `communications` route | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-04 | Older SMS path and notifier-pusher | A failed Twilio call on this path is reported to Horus and not retried | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-05 | Older SMS path and notifier-pusher | The internal SMS configuration answer includes the location's Twilio auth token | CONFIRMED | [14](14-security-and-compliance.md) |
+| H-06 | Older SMS path and notifier-pusher | Triage re-publishes an event once per integration, with the integration name as a label | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-07 | Older SMS path and notifier-pusher | The push event is only forwarded to partner webhooks; no task sends a push | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-08 | Older SMS path and notifier-pusher | Member records are posted to GymSales on member, membership and consent events | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| H-09 | Older SMS path and notifier-pusher | Two containers of the Twilio runtime are configured for production | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| Z-01 | Mailing-list link | `notifier-pusher` registers a webhook for subscribe and unsubscribe events at the mailing-list provider | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| Z-02 | Mailing-list link | The Core API webhook sets a member's email consent from the provider's event | CONFIRMED | [07](07-consent-management-deep-dive.md) |
+| Z-03 | Mailing-list link | The webhook accepts a signature, or a shared secret in the address when the list has no signing secret | CONFIRMED | [14](14-security-and-compliance.md) |
+| Z-04 | Mailing-list link | A bulk sync can write email consent from the list's status | CONFIRMED | [26](26-notifier-pusher-and-horus-sms.md) |
+| B-01 | Users and auth services | The `users` consumer stores one device per member and the newest registration wins | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-02 | Users and auth services | `users` requests the password-reset email as a template-by-identifier command | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-03 | Users and auth services | At most ten password-reset requests per member in 24 hours | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-04 | Users and auth services | Registration in `users` saves the member even when the consent sync to `communications` fails | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-05 | Users and auth services | `users` publishes `NEW_MEMBER_ADDED`, and a failed publish is only logged | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-06 | Users and auth services | `auth-v2` publishes sign-in codes with a high-priority attribute | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| B-07 | Users and auth services | The sign-in code email is built inside `auth-v2`, outside the template system | CONFIRMED | [20](20-communication-templates-deep-dive.md) |
+| Q-01 | Audiences | An audience is a saved set of filters and has no consent field | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| Q-02 | Audiences | `member-aggregate` resolves an audience by fetching its filters and running one query | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| Q-03 | Audiences | The audience query runs through an analytics query engine against a copy of member data | CONFIRMED | [27](27-users-auth-and-audience-services.md) |
+| Q-04 | Audiences | The reachable count treats a missing consent record as consent | CONFIRMED | [07](07-consent-management-deep-dive.md) |
+| Q-05 | Audiences | Each page of an audience is a separate query with an offset and a limit | CONFIRMED | [23](23-automations-send-decisions.md) |
+| Y-01 | GymSales side of WhatsApp | The partner API that Glofox calls is protected by a bearer token | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-02 | GymSales side of WhatsApp | GymSales sends WhatsApp messages through Twilio | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-03 | GymSales side of WhatsApp | Free text is rejected unless the recipient wrote in the last 24 hours | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-04 | GymSales side of WhatsApp | GymSales sends a consent notice before the first message to a recipient | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-05 | GymSales side of WhatsApp | Template approval is a field that an administrator sets | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-06 | GymSales side of WhatsApp | Twilio callbacks are accepted without a signature check | CONFIRMED | [14](14-security-and-compliance.md) |
+| Y-07 | GymSales side of WhatsApp | A delivery status is offered to Glofox only behind a per-company switch | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-08 | GymSales side of WhatsApp | A route in `communications` that receives a GymSales delivery status | NOT FOUND | [28](28-gymsales-side-of-whatsapp.md) |
+| Y-09 | GymSales side of WhatsApp | WhatsApp message text is stored in a GymSales table | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
 | N-01 | Meeting context | The monolith no longer uses SendGrid directly | CONTEXT ONLY | [00](00-executive-summary.md) |
 | N-02 | Meeting context | WhatsApp reuses another product's integration and may be rebuilt | CONTEXT ONLY | [06](06-whatsapp-deep-dive.md) |
 | N-03 | Meeting context | One Twilio sub-account per location | CONFIRMED | [09](09-provider-integrations.md) |
@@ -158,7 +232,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L40-L88 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | SNS subscriptions and filter policies that feed the queues are infrastructure and were not provided. |
+| Limitations | The subscriptions and filter policies that feed the queues are defined in `gf-app-infra`; see I-01 and I-02. |
 | Discussed in | [02](02-overall-architecture.md) |
 
 **A-02**
@@ -355,7 +429,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L77-L92 |
 | Evidence Type | Direct code implementation |
 | Confidence | PARTIALLY VERIFIED |
-| Limitations | The consumer that turns the event into a Twilio call is not in the analysed repositories. |
+| Limitations | The consumer that turns the event into a Twilio call is the Twilio runtime of `notifier-pusher`, read on 18 December 2026; see H-02. |
 | Discussed in | [03](03-sms-deep-dive.md) |
 
 **S-09**
@@ -387,6 +461,21 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Confidence | CONFIRMED |
 | Limitations | Identifier values are deliberately not reproduced. |
 | Discussed in | [10](10-tenant-configuration.md) |
+
+**S-11**
+
+| Field | Value |
+|---|---|
+| Finding | Horus refunds credits when a caller reports a failed message |
+| Explanation | The service marks the transaction as failed and refunds its credits. |
+| Repository | `horus` |
+| File | `app/src/messages/services/messageReportsService.ts` |
+| Function/Class | `updateFailedMessageRequest` |
+| Line Reference | L16-L21 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The caller of the route is the Twilio task of `notifier-pusher`, read on 18 December 2026; see H-04. |
+| Discussed in | [03](03-sms-deep-dive.md) |
 
 ### Email
 
@@ -659,7 +748,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L29-L33 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | Network exposure of the service is not visible in code. |
+| Limitations | No gateway route for it exists in the two gateway repositories read on 18 December 2026; see G-01 and G-02. |
 | Discussed in | [14](14-security-and-compliance.md) |
 
 **P-08**
@@ -692,6 +781,36 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Limitations | None. |
 | Discussed in | [05](05-push-notifications-deep-dive.md) |
 
+**P-10**
+
+| Field | Value |
+|---|---|
+| Finding | The Core API group message applies the same consent rule and the same bypass flag as the newer handler |
+| Explanation | Recipients must be active and have a device; unless the bypass flag is set they must also have the older marketing flag or push consent. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Notifications/UseCase/SendGroupMessage.php` |
+| Function/Class | `execute`, `getUsersWithMarketingConsent` |
+| Line Reference | L36-L79 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | This is the implementation the production route table points to; see G-05. |
+| Discussed in | [05](05-push-notifications-deep-dive.md) |
+
+**P-11**
+
+| Field | Value |
+|---|---|
+| Finding | A batch that fails to publish in the Core API push sender is logged and not retried |
+| Explanation | The sender catches the error for a batch, records the first message and continues with the next batch. |
+| Repository | `api` |
+| File | `app/Controller/Component/NotificationComponent.php` |
+| Function/Class | `send` |
+| Line Reference | L227-L310 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The response reports failure to the caller. |
+| Discussed in | [05](05-push-notifications-deep-dive.md) |
+
 ### WhatsApp
 
 **W-01**
@@ -706,7 +825,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L22-L28 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | The provider behind GymSales is not visible. |
+| Limitations | The provider behind GymSales is Twilio; see Y-02, read on 18 December 2026 from a separate clone. |
 | Discussed in | [06](06-whatsapp-deep-dive.md) |
 
 **W-02**
@@ -758,7 +877,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 
 | Field | Value |
 |---|---|
-| Finding | The session window is reported, not enforced |
+| Finding | The session window is reported by Glofox, not enforced by it |
 | Explanation | A function returns the latest inbound time for display; the send path does not call it. |
 | Repository | `communications` |
 | File | `cmd/communications/internal/usecases/whatsapp/conversations/service.go` |
@@ -766,7 +885,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L114-L122 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | None. |
+| Limitations | GymSales enforces a 24-hour window for free text; see Y-03, read on 18 December 2026. |
 | Discussed in | [06](06-whatsapp-deep-dive.md) |
 
 **W-06**
@@ -1117,7 +1236,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L40 |
 | Evidence Type | Infrastructure definition |
 | Confidence | CONFIRMED |
-| Limitations | Gateway-level authentication, if any, is not visible. |
+| Limitations | Neither gateway layer authenticates a user; see G-01 and G-02, read on 18 December 2026. |
 | Discussed in | [14](14-security-and-compliance.md) |
 
 ### Data
@@ -1149,7 +1268,7 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Line Reference | L46-L54 |
 | Evidence Type | Direct code implementation |
 | Confidence | CONFIRMED |
-| Limitations | Encryption at rest is an infrastructure property not visible in code. |
+| Limitations | Encryption at rest is an infrastructure property. The MongoDB clusters are not defined in the infrastructure repositories read on 18 December 2026. An internal route also returns this token; see H-05. |
 | Discussed in | [14](14-security-and-compliance.md) |
 
 **D-03**
@@ -1248,16 +1367,16 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 
 | Field | Value |
 |---|---|
-| Finding | Dead-letter queues and attempt limits for the communications queues |
-| Explanation | No definition exists in the five repositories. A comment in a local script for another service mentions a deployed dead-letter queue. |
-| Repository | `automations` |
-| File | `docker/localstack/automations.sh` |
-| Function/Class | local set-up script |
-| Line Reference | L9-L33 |
-| Evidence Type | Documentation |
-| Confidence | NOT FOUND |
-| Limitations | Not found for `communications`. Infrastructure definitions were not provided. |
-| Discussed in | [17](17-unknowns-and-gaps.md) |
+| Finding | A queue allows two receives by default; the next failure moves the message to a dead-letter queue |
+| Explanation | The queue module sets a default maximum receive count of two, a default visibility of 30 seconds and a default retention of one day. The first version of this index recorded this as not found; the infrastructure repository was read on 18 December 2026. |
+| Repository | `gf-app-infra` |
+| File | `modules/sqs/variables.tf` |
+| Function/Class | `max_receive_count`, `visibility_timeout_seconds`, `message_retention_seconds` |
+| Line Reference | L47-L63 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | A module call can override the defaults. None of the nine `communications` queues does; see I-01. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
 
 **R-04**
 
@@ -1439,9 +1558,9 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Function/Class | consumer definition |
 | Line Reference | L79-L114 |
 | Evidence Type | Direct code implementation |
-| Confidence | PARTIALLY VERIFIED |
-| Limitations | Only the contract is visible. The service's code was not provided. |
-| Discussed in | [17](17-unknowns-and-gaps.md) |
+| Confidence | CONFIRMED |
+| Limitations | The contract shows the subscription. What the service does with the events was read on 18 December 2026; see H-01 to H-08. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
 
 **K-06**
 
@@ -1536,6 +1655,1059 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Confidence | CONFIRMED |
 | Limitations | The `communications` list is at `cmd/gk/tokenizer/tokens.go`, lines 3 to 26. |
 | Discussed in | [20](20-communication-templates-deep-dive.md) |
+
+### Automation decisions
+
+**U-01**
+
+| Field | Value |
+|---|---|
+| Finding | Quiet hours exist for instant event triggers in `automations` |
+| Explanation | A trigger whose setting asks for it is held when the location's local time is before 09:00 or after 20:00. |
+| Repository | `automations` |
+| File | `triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java` |
+| Function/Class | `isWithinQuietHours`, `shouldScheduleDueToQuietHours` |
+| Line Reference | L237-L260 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Covers only instant event triggers that set `skip_quiet_hours`. The two times are fixed in code. Staff sends, campaigns and scheduled triggers are not covered. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-02**
+
+| Field | Value |
+|---|---|
+| Finding | A held trigger is stored and run the next morning |
+| Explanation | The action is saved for 09:00 local time plus a random 0 to 120 minutes, on the same day or the next. |
+| Repository | `automations` |
+| File | `triggers/src/main/java/com/glofox/automations/event_triggers/application/commands/execution_time_evaluator/ExecutionTimeEvaluatorCommandHandler.java` |
+| Function/Class | `scheduleQuietHourTriggers` |
+| Line Reference | L160-L192 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-03**
+
+| Field | Value |
+|---|---|
+| Finding | Payment-failed triggers must use quiet hours |
+| Explanation | The validator rejects a payment-failed trigger unless the quiet-hours setting is present and true. |
+| Repository | `automations` |
+| File | `triggers/src/main/java/com/glofox/automations/triggers/application/common/validation/commands/targets/payment/PaymentFailedTargetValidator.java` |
+| Function/Class | `PaymentFailedTargetValidator` (constructor) |
+| Line Reference | L45-L51 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-04**
+
+| Field | Value |
+|---|---|
+| Finding | A workflow action is skipped when the trigger already messaged the recipient |
+| Explanation | Before executing, the handler looks for an execution record for this trigger and recipient and returns if one exists. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java` |
+| Function/Class | `handleCommand` |
+| Line Reference | L60-L71 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A check followed by an action, not a lock. It does not cover a redelivery inside `communications`. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-05**
+
+| Field | Value |
+|---|---|
+| Finding | A campaign action is skipped when the campaign message already reached the recipient |
+| Explanation | Same guard, keyed by campaign message and recipient, with no time window. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteCampaignActionCommandHandler.java` |
+| Function/Class | `handleCommand` |
+| Line Reference | L60-L73 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Same limits as U-04. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-06**
+
+| Field | Value |
+|---|---|
+| Finding | How far back an earlier send counts depends on the target type |
+| Explanation | The query is built per target type: 24 hours by default, per booking, per invoice, since the start of the month, or ever. |
+| Repository | `automations` |
+| File | `infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/queries/TriggerTargetExecutionQueryBuilder.java` |
+| Function/Class | `buildQueryForTargetType` |
+| Line Reference | L46-L59 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-07**
+
+| Field | Value |
+|---|---|
+| Finding | The execution record is written after the send, and a failure to write it is swallowed |
+| Explanation | The handler catches any error from the post-send steps, logs it and does not rethrow. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java` |
+| Function/Class | `handleCommand` |
+| Line Reference | L95-L105 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A later redelivery would then find no record and request the message again. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-08**
+
+| Field | Value |
+|---|---|
+| Finding | A workflow trigger run is cancelled above a recipient limit |
+| Explanation | When the recipient count exceeds the limit for the target type an exception is thrown and nobody is messaged. |
+| Repository | `automations` |
+| File | `infrastructure/src/main/java/com/glofox/automations/infrastructure/repositories/executors/core/targets/TargetLimitManager.java` |
+| Function/Class | `validateTargetLimit` |
+| Line Reference | L18-L27 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Applies to workflow triggers. No limit was found on campaign audiences. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-09**
+
+| Field | Value |
+|---|---|
+| Finding | Recipient limits are platform-wide settings |
+| Explanation | One value per target type in the application properties, between 200 and 650. |
+| Repository | `automations` |
+| File | `src/main/resources/application.properties` |
+| Function/Class | `target.limit.*` |
+| Line Reference | L43-L64 |
+| Evidence Type | Configuration |
+| Confidence | CONFIRMED |
+| Limitations | Values in the repository; deployed overrides, if any, were not analysed. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-10**
+
+| Field | Value |
+|---|---|
+| Finding | Campaign audiences come from the `member-aggregate` service |
+| Explanation | The handler asks the campaign target repository for the audience and publishes one action per member. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/campaigns/ExecuteCampaignMessageCommandHandler.java` |
+| Function/Class | `handleCommand` |
+| Line Reference | L56-L66 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The service itself was not analysed. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-11**
+
+| Field | Value |
+|---|---|
+| Finding | `member-aggregate` is called over HTTP, filtered by audience ID |
+| Explanation | The client builds the users route for a location with an audience ID and pages through the result. |
+| Repository | `automations` |
+| File | `infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiMemberAggregateClient.java` |
+| Function/Class | `filterByAudienceId` |
+| Line Reference | L60-L68 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The service itself was not analysed. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-12**
+
+| Field | Value |
+|---|---|
+| Finding | An enterprise campaign becomes one campaign per location |
+| Explanation | The start handler publishes one event for every targeted location. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/enterprise_campaigns/StartEnterpriseCampaignCommandHandler.java` |
+| Function/Class | `handleCommand`, `startEnterpriseCampaign` |
+| Line Reference | L37-L61 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-13**
+
+| Field | Value |
+|---|---|
+| Finding | Scheduled campaign messages are picked up every two minutes |
+| Explanation | A locked cron job asks for campaign messages due for execution and starts them. |
+| Repository | `automations` |
+| File | `interfaces/scheduler/src/main/java/com/glofox/automations/interfaces/scheduler/campaigns/CampaignMessageExecutionScheduler.java` |
+| Function/Class | `executeCampaignMessages` |
+| Line Reference | L34-L58 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The cron expression is in the application properties. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-14**
+
+| Field | Value |
+|---|---|
+| Finding | A failing listener rethrows so that the queue delivers the message again |
+| Explanation | The failure handler logs and throws, because the deletion policy would otherwise treat the message as handled. |
+| Repository | `automations` |
+| File | `interfaces/events/src/main/java/com/glofox/automations/interfaces/events/BaseEventListener.java` |
+| Function/Class | `processFailure` |
+| Line Reference | L143-L152 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The redrive policy of the deployed queues was not analysed. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+**U-15**
+
+| Field | Value |
+|---|---|
+| Finding | A dead-letter-queue triage tool exists in `automations` |
+| Explanation | Its README describes classification of dead-lettered messages from validity attributes, a dry-run default and guarded redrive. |
+| Repository | `automations` |
+| File | `scripts/dlq-triage/README.md` |
+| Function/Class | README |
+| Line Reference | L1-L66 |
+| Evidence Type | Documentation |
+| Confidence | PARTIALLY VERIFIED |
+| Limitations | Read from the README only; the tool was not run and its code was not read. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+### Core API transactional
+
+**V-01**
+
+| Field | Value |
+|---|---|
+| Finding | The Core API registers listeners that send transactional mail on business events |
+| Explanation | One provider attaches fifteen listener classes to membership, booking, payment, agreement and account events. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Events/Providers/ListenerProvider.php` |
+| Function/Class | `provideListeners` |
+| Line Reference | L44-L76 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Four more listeners are registered by other providers; one has no registration found. |
+| Discussed in | [04](04-email-deep-dive.md) |
+
+**V-02**
+
+| Field | Value |
+|---|---|
+| Finding | The Core API has 22 transactional message identifiers |
+| Explanation | They are constants of one enumeration class. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Messages/Identifier.php` |
+| Function/Class | `Identifier` |
+| Line Reference | L35-L56 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [04](04-email-deep-dive.md) |
+
+**V-03**
+
+| Field | Value |
+|---|---|
+| Finding | Password-reset mail is started by the Core API and sent as system mail |
+| Explanation | The listener renders the reset message for the location and calls the sender with the system sub-type. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Events/Listeners/SendPasswordResetMessage.php` |
+| Function/Class | `handle` |
+| Line Reference | L35-L86 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Other services may send their own reset mail; that was not analysed. |
+| Discussed in | [04](04-email-deep-dive.md) |
+
+**V-04**
+
+| Field | Value |
+|---|---|
+| Finding | Core API transactional mail is rendered in the location's language |
+| Explanation | The dispatcher sets the translator for the location before the template is generated. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/MessageDispatcher.php` |
+| Function/Class | `dispatchTo` |
+| Line Reference | L86-L108 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The language belongs to the location, not to the member. |
+| Discussed in | [20](20-communication-templates-deep-dive.md) |
+
+**V-05**
+
+| Field | Value |
+|---|---|
+| Finding | Bank-account notices go to the location's administrators |
+| Explanation | The listener loads the active administrators of the location and dispatches the notice to each. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Events/Listeners/SendExternalAccountCreatedMessage.php` |
+| Function/Class | `handle` |
+| Line Reference | L45-L95 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [04](04-email-deep-dive.md) |
+
+### Infrastructure
+
+**I-01**
+
+| Field | Value |
+|---|---|
+| Finding | Each `communications` queue is subscribed to a topic with a filter on the event name |
+| Explanation | One module call per queue names the queue, its dead-letter queue, the topic and the filter. The email queue accepts two event names. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `communications_send_email_sqs` |
+| Line Reference | L2258-L2272 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | Who may publish to the topic is set inside a shared module that was not provided. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-02**
+
+| Field | Value |
+|---|---|
+| Finding | A dead-letter queue is created for every queue and keeps messages for 14 days |
+| Explanation | The module creates the dead-letter queue with a fixed retention and points the main queue's redrive policy at it. |
+| Repository | `gf-app-infra` |
+| File | `modules/sqs/main.tf` |
+| Function/Class | `glofox-events-deadletter-queue`, `gf-sqs-queue` |
+| Line Reference | L4-L28 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | No code that reads or replays a `communications` dead-letter queue was found. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-03**
+
+| Field | Value |
+|---|---|
+| Finding | The priority email queue accepts only commands whose attribute `message_group` is `high-priority` |
+| Explanation | The module call for the priority queue carries a filter policy on that message attribute. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `communications_send_email_priority_sqs` |
+| Line Reference | L2274-L2284 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | The queue exists only where a flag creates it; see I-04. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-04**
+
+| Field | Value |
+|---|---|
+| Finding | The priority email queue is created in production |
+| Explanation | The production variable file sets the flag that creates the priority queues. |
+| Repository | `gf-app-infra` |
+| File | `configs/platform.tfvars` |
+| Function/Class | `communications_send_email_priority_queues_create` |
+| Line Reference | L142 |
+| Evidence Type | Configuration |
+| Confidence | CONFIRMED |
+| Limitations | The flag is not set for staging, so the priority path cannot be exercised there. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-05**
+
+| Field | Value |
+|---|---|
+| Finding | Production sends a copy of topic messages to an HTTP endpoint through a delivery stream |
+| Explanation | A delivery stream posts to an HTTP endpoint, buffers 5 MB or 300 seconds, and backs up failed records to a bucket. |
+| Repository | `gf-app-infra` |
+| File | `modules/kinesis-firehose/main.tf` |
+| Function/Class | `http_delivery_stream` |
+| Line Reference | L71-L96 |
+| Evidence Type | Infrastructure definition |
+| Confidence | PARTIALLY VERIFIED |
+| Limitations | The subscription of each topic to the stream is made inside a shared topic module that was not provided. What the endpoint stores is unknown. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-06**
+
+| Field | Value |
+|---|---|
+| Finding | The attachment bucket expires every object after seven days |
+| Explanation | The bucket module is called with an expiry of seven days. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `module "communications"` |
+| Line Reference | L2710-L2718 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | This is the only retention rule found for communication data at infrastructure level. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-07**
+
+| Field | Value |
+|---|---|
+| Finding | The reporting database has storage encryption switched on and is not publicly reachable |
+| Explanation | The database module call sets both properties. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `communications-db` |
+| Line Reference | L2021-L2073 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | The MongoDB clusters that hold the Core and Communications databases are not defined in the analysed repositories. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-08**
+
+| Field | Value |
+|---|---|
+| Finding | A queue alarm fires on the age of the oldest message |
+| Explanation | The alarm module builds an alarm on the oldest-message-age metric when a threshold is given. |
+| Repository | `gf-cloudwatch-alarms` |
+| File | `modules/sqs-alarms/main.tf` |
+| Function/Class | `sqs-oldest-message` |
+| Line Reference | L27-L48 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | Evaluation periods are set inside a shared alarm module that was not provided. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+**I-09**
+
+| Field | Value |
+|---|---|
+| Finding | Alarms for the WhatsApp, email-to-address and new-member queues |
+| Explanation | The alarm definitions for the `communications` queues cover six of the nine queues. A keyword search of every definition and variable file for the three other queue names finds nothing. |
+| Repository | `gf-cloudwatch-alarms` |
+| File | `modules.tf` |
+| Function/Class | `communications-webhooks-queue-alarm` and the alarm modules that follow it |
+| Line Reference | L972-L1139 |
+| Evidence Type | Infrastructure definition |
+| Confidence | NOT FOUND |
+| Limitations | Not found in this repository. Another monitoring tool may watch these queues. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
+
+### Gateways
+
+**G-01**
+
+| Field | Value |
+|---|---|
+| Finding | The public gateway forwards `/communications/v1` and `/communications/v2` to the service |
+| Explanation | Four routes send every method on the two prefixes to one integration. No authorizer is attached to them. |
+| Repository | `gf-v3-infra` |
+| File | `modules/http-api-gateway/main.tf` |
+| Function/Class | `communications-route-all`, `communications-route-all-v2` |
+| Line Reference | L533-L572 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | The service protects its own routes. Whether the gateway host can be called without passing the front door was not tested. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+**G-02**
+
+| Field | Value |
+|---|---|
+| Finding | The routing gateways check only a header that proves the call came through the front door |
+| Explanation | The authorizer function compares one request header with a stored value and returns allow or deny. |
+| Repository | `gf-routing-infra` |
+| File | `modules/http-apigw-authorizer/lambda/origin-authorizer/index.js` |
+| Function/Class | `handler` |
+| Line Reference | L1-L68 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | It does not identify a user. Authentication is left to each service. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+**G-03**
+
+| Field | Value |
+|---|---|
+| Finding | In production the member consent path and the webhook path go to the Core API |
+| Explanation | Two entries of the production route table name the Core API as the backend. |
+| Repository | `gf-routing-infra` |
+| File | `configs/routes/apigw-routing-plat.tfvars` |
+| Function/Class | route entries |
+| Line Reference | L976-L983 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | Routed is not the same as used; traffic is not visible in code. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+**G-04**
+
+| Field | Value |
+|---|---|
+| Finding | In production the transactional template paths go to the Core API |
+| Explanation | The entries for `/messages` and `/messages/{proxy+}` name the Core API as the backend. |
+| Repository | `gf-routing-infra` |
+| File | `configs/routes/apigw-routing-plat.tfvars` |
+| Function/Class | route entries |
+| Line Reference | L253-L260 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | `communications` implements the same paths; they do not receive this traffic in production. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+**G-05**
+
+| Field | Value |
+|---|---|
+| Finding | In production the staff group-push path goes to the Core API |
+| Explanation | The entry for the push-notifications path under a branch names the Core API as the backend. |
+| Repository | `gf-routing-infra` |
+| File | `configs/routes/apigw-routing-plat.tfvars` |
+| Function/Class | route entry |
+| Line Reference | L1071-L1072 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | The table for the other environments sends the group-message route to `push-notifications`. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+**G-06**
+
+| Field | Value |
+|---|---|
+| Finding | In production the registration path goes to the Core API |
+| Explanation | The entry for `/2.0/register` names the Core API as the backend. |
+| Repository | `gf-routing-infra` |
+| File | `configs/routes/apigw-routing-plat.tfvars` |
+| Function/Class | route entry |
+| Line Reference | L500-L503 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | The `users` service implements the same path; see B-04. Whether it serves production is not determinable. |
+| Discussed in | [25](25-gateway-routing-and-exposure.md) |
+
+### Older SMS path and notifier-pusher
+
+**H-01**
+
+| Field | Value |
+|---|---|
+| Finding | `notifier-pusher` is one code base started as several runtimes |
+| Explanation | A map assigns a list of bootloaders to each runtime name, among them triage, default and Twilio. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/services.ts` |
+| Function/Class | `services` |
+| Line Reference | L102-L111 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A booking-partner runtime and two brand runtimes were not read. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-02**
+
+| Field | Value |
+|---|---|
+| Finding | The Twilio runtime sends the SMS of the Horus path through Twilio Notify |
+| Explanation | The task builds one binding per phone number and creates one notification on the location's Notify service, with a status callback to Horus. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts` |
+| Function/Class | `execute` |
+| Line Reference | L28-L89 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | How much traffic uses this path is not visible in code. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-03**
+
+| Field | Value |
+|---|---|
+| Finding | The Twilio task reads the location's SMS configuration from an internal `communications` route |
+| Explanation | The client calls the internal configuration route for a location with an API key header. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Infra/Http/CommunicationsHttpClient.ts` |
+| Function/Class | `CommunicationsHttpClient.send` |
+| Line Reference | L14-L28 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-04**
+
+| Field | Value |
+|---|---|
+| Finding | A failed Twilio call on this path is reported to Horus and not retried |
+| Explanation | The client posts the failure to a Horus route, which refunds the credits (see S-11). |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Infra/Http/HorusMessageFailureHttpClient.ts` |
+| Function/Class | `HorusMessageFailureHttpClient.send` |
+| Line Reference | L14-L32 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | If the report to Horus fails, the task throws and the event is delivered again. Read from control flow, not exercised. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-05**
+
+| Field | Value |
+|---|---|
+| Finding | The internal SMS configuration answer includes the location's Twilio auth token |
+| Explanation | The response type for each sender configuration has an auth-token field next to the account and service identifiers. |
+| Repository | `communications` |
+| File | `cmd/communications/internal/usecases/messageconfiguration/res.go` |
+| Function/Class | `MessageConfigsRes`, `ConfigServiceRes` |
+| Line Reference | L5-L16 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The route is protected by the shared internal API key and has no gateway route. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**H-06**
+
+| Field | Value |
+|---|---|
+| Finding | Triage re-publishes an event once per integration, with the integration name as a label |
+| Explanation | The task loops over the integrations and publishes the event to the triage topic for each. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Task/TriageIntegrationForwarder.ts` |
+| Function/Class | `execute` |
+| Line Reference | L29-L61 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | For an SMS event each copy carries the phone numbers and the text. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-07**
+
+| Field | Value |
+|---|---|
+| Finding | The push event is only forwarded to partner webhooks; no task sends a push |
+| Explanation | The push event handler is in the list of handlers that receive only the generic webhook task. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts` |
+| Function/Class | `GENERICV2_ONLY_EVENTS` |
+| Line Reference | L820-L833 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Which partners subscribed to the event is runtime data. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-08**
+
+| Field | Value |
+|---|---|
+| Finding | Member records are posted to GymSales on member, membership and consent events |
+| Explanation | The task finds a GymSales integrator for the namespace and posts the event with the member record. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Task/GymSalesUserNotify.ts` |
+| Function/Class | `execute`, `sendPayload` |
+| Line Reference | L33-L121 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | What GymSales stores from it was not read. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**H-09**
+
+| Field | Value |
+|---|---|
+| Finding | Two containers of the Twilio runtime are configured for production |
+| Explanation | The production variable file of the runtime sets the container count and the maximum. |
+| Repository | `glofox` |
+| File | `.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars` |
+| Function/Class | container settings |
+| Line Reference | L5-L6 |
+| Evidence Type | Configuration |
+| Confidence | CONFIRMED |
+| Limitations | Configured is not the same as busy. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+### Mailing-list link
+
+**Z-01**
+
+| Field | Value |
+|---|---|
+| Finding | `notifier-pusher` registers a webhook for subscribe and unsubscribe events at the mailing-list provider |
+| Explanation | The client posts a webhook definition for the list with those two events switched on. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Infra/Http/MailchimpWebhookHttpClient.ts` |
+| Function/Class | `MailchimpWebhookHttpClient.send` |
+| Line Reference | L15-L51 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Whether the provider also reports changes that Glofox itself made is provider behaviour. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+**Z-02**
+
+| Field | Value |
+|---|---|
+| Finding | The Core API webhook sets a member's email consent from the provider's event |
+| Explanation | For a subscribe or unsubscribe event, every member with that email address on that list gets email consent set on or off. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Webhooks/Http/WebhooksController.php` |
+| Function/Class | `mailchimp` |
+| Line Reference | L24-L77 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | How many locations have a list connected is runtime data. |
+| Discussed in | [07](07-consent-management-deep-dive.md) |
+
+**Z-03**
+
+| Field | Value |
+|---|---|
+| Finding | The webhook accepts a signature, or a shared secret in the address when the list has no signing secret |
+| Explanation | The request class checks a signature header for lists with a stored secret and a query parameter otherwise. A GET is accepted without either. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Webhooks/Http/Requests/MailchimpWebhookRequest.php` |
+| Function/Class | `authorize` |
+| Line Reference | L38-L82 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Read from code; not tested. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**Z-04**
+
+| Field | Value |
+|---|---|
+| Finding | A bulk sync can write email consent from the list's status |
+| Explanation | The task reads list members page by page and calls the Core API consent route for each one matched by email address. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Task/IntegrationUpdated.ts` |
+| Function/Class | `syncMailchimpUsers` |
+| Line Reference | L108-L202 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No publisher of the action that starts it was found in the analysed repositories. |
+| Discussed in | [26](26-notifier-pusher-and-horus-sms.md) |
+
+### Users and auth services
+
+**B-01**
+
+| Field | Value |
+|---|---|
+| Finding | The `users` consumer stores one device per member and the newest registration wins |
+| Explanation | The repository updates the device field only when the event's registration time is newer than the stored one. |
+| Repository | `users` |
+| File | `cmd/users/internal/device/internal/repository/repository.go` |
+| Function/Class | `SaveDevice` |
+| Line Reference | L40-L71 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A failed update is parked in a dead-letter queue that has no alarm. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-02**
+
+| Field | Value |
+|---|---|
+| Finding | `users` requests the password-reset email as a template-by-identifier command |
+| Explanation | The publisher sends the command to the `communications` commands topic without a priority attribute. |
+| Repository | `users` |
+| File | `cmd/users/internal/notifications/internal/publisher/publisher.go` |
+| Function/Class | `PublishPasswordResetEmail` |
+| Line Reference | L215-L242 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The Core API has a password-reset email of its own; see V-03. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-03**
+
+| Field | Value |
+|---|---|
+| Finding | At most ten password-reset requests per member in 24 hours |
+| Explanation | The limiter's constants set the window and the maximum. |
+| Repository | `users` |
+| File | `cmd/users/internal/passwordreset/internal/ratelimit/limiter.go` |
+| Function/Class | `windowTTL`, `maxRequests` |
+| Line Reference | L12-L15 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The limit counts requests, not emails sent. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-04**
+
+| Field | Value |
+|---|---|
+| Finding | Registration in `users` saves the member even when the consent sync to `communications` fails |
+| Explanation | A comment marks the external calls as not fatal, and the error from the consent sync is only logged. |
+| Repository | `users` |
+| File | `cmd/users/internal/aggregation/service.go` |
+| Function/Class | `Phase 4` block of the registration method |
+| Line Reference | L178-L186 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The production route for registration points to the Core API; see G-06. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-05**
+
+| Field | Value |
+|---|---|
+| Finding | `users` publishes `NEW_MEMBER_ADDED`, and a failed publish is only logged |
+| Explanation | The notification service calls the publishers in turn and logs each error. |
+| Repository | `users` |
+| File | `cmd/users/internal/notifications/service.go` |
+| Function/Class | `NotifyUserRegistered` |
+| Line Reference | L38-L54 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No retry and no outbox were found. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-06**
+
+| Field | Value |
+|---|---|
+| Finding | `auth-v2` publishes sign-in codes with a high-priority attribute |
+| Explanation | The email sender sets the grouping attribute to the high-priority value before publishing. |
+| Repository | `auth-v2` |
+| File | `cmd/auth-v2/usecase/mfa/email_service.go` |
+| Function/Class | `EmailMFA.Send` |
+| Line Reference | L30-L48 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No other publisher of the attribute was found by keyword search. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**B-07**
+
+| Field | Value |
+|---|---|
+| Finding | The sign-in code email is built inside `auth-v2`, outside the template system |
+| Explanation | The use case generates the code, renders an HTML file of its own and hands the finished content to the sender. |
+| Repository | `auth-v2` |
+| File | `cmd/auth-v2/usecase/mfa/mfa.go` |
+| Function/Class | `GenerateAndSendMFA` |
+| Line Reference | L69-L104 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The text is English and fixed in code. |
+| Discussed in | [20](20-communication-templates-deep-dive.md) |
+
+### Audiences
+
+**Q-01**
+
+| Field | Value |
+|---|---|
+| Finding | An audience is a saved set of filters and has no consent field |
+| Explanation | The filter type lists the available fields. |
+| Repository | `member-aggregate` |
+| File | `cmd/audiences/domain/audience_response.go` |
+| Function/Class | `Filter` |
+| Line Reference | L25-L89 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Consent is applied later by `automations` and `communications`. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**Q-02**
+
+| Field | Value |
+|---|---|
+| Finding | `member-aggregate` resolves an audience by fetching its filters and running one query |
+| Explanation | The finder reads the audience from the audiences service, merges its filters and queries the member data. |
+| Repository | `member-aggregate` |
+| File | `cmd/member-aggregate/usecase/users_finder.go` |
+| Function/Class | `FetchUsers` |
+| Line Reference | L45-L75 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | None. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**Q-03**
+
+| Field | Value |
+|---|---|
+| Finding | The audience query runs through an analytics query engine against a copy of member data |
+| Explanation | The query builder wraps a pass-through query to a catalogue of the engine. |
+| Repository | `member-aggregate` |
+| File | `cmd/member-aggregate/repository/trino_query_builder.go` |
+| Function/Class | `buildAudienceUsersQuery` |
+| Line Reference | L1414-L1445 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | How the copy is filled, and how old it can be, is not in the analysed repositories. |
+| Discussed in | [27](27-users-auth-and-audience-services.md) |
+
+**Q-04**
+
+| Field | Value |
+|---|---|
+| Finding | The reachable count treats a missing consent record as consent |
+| Explanation | The count selects a member as having consent when the consent column is null or true. |
+| Repository | `member-aggregate` |
+| File | `cmd/member-aggregate/repository/trino_query_builder.go` |
+| Function/Class | `applyAudienceTotalReachability` |
+| Line Reference | L379-L396 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The count is for display. It does not decide a send. |
+| Discussed in | [07](07-consent-management-deep-dive.md) |
+
+**Q-05**
+
+| Field | Value |
+|---|---|
+| Finding | Each page of an audience is a separate query with an offset and a limit |
+| Explanation | The repository appends an offset and a limit to the query for each page. |
+| Repository | `member-aggregate` |
+| File | `cmd/member-aggregate/repository/user_repository.go` |
+| Function/Class | `GetUsers` |
+| Line Reference | L88-L110 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Whether pages can be inconsistent while the copy changes was not tested. |
+| Discussed in | [23](23-automations-send-decisions.md) |
+
+### GymSales side of WhatsApp
+
+**Y-01**
+
+| Field | Value |
+|---|---|
+| Finding | The partner API that Glofox calls is protected by a bearer token |
+| Explanation | The concern looks the token up and requires an active external partner. |
+| Repository | `gymsales` |
+| File | `app/controllers/concerns/bearer_token_authentication.rb` |
+| Function/Class | `authenticate_api_token!` |
+| Line Reference | L10-L33 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Only the WhatsApp path of this repository was read. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-02**
+
+| Field | Value |
+|---|---|
+| Finding | GymSales sends WhatsApp messages through Twilio |
+| Explanation | The worker builds the message parameters and calls the provider client's message creation. |
+| Repository | `gymsales` |
+| File | `app/workers/external_whatsapp_sender_worker.rb` |
+| Function/Class | `perform`, `send_whatsapp_message` |
+| Line Reference | L37-L113 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | What the provider does with the message is provider behaviour. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-03**
+
+| Field | Value |
+|---|---|
+| Finding | Free text is rejected unless the recipient wrote in the last 24 hours |
+| Explanation | The controller refuses a text message when the session check fails; the check looks for an inbound message in the last 24 hours. |
+| Repository | `gymsales` |
+| File | `app/controllers/api/v1/outbound_messages_controller.rb` |
+| Function/Class | `validated_text_attributes` |
+| Line Reference | L114-L128 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Glofox treats the rejection as a silent skip. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-04**
+
+| Field | Value |
+|---|---|
+| Finding | GymSales sends a consent notice before the first message to a recipient |
+| Explanation | The model creates and sends a notice from a fixed template and chains the requested message behind it. |
+| Repository | `gymsales` |
+| File | `app/models/external_whatsapp.rb` |
+| Function/Class | `notify_unsubscription` |
+| Line Reference | L135-L172 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Glofox neither requests nor records the notice. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-05**
+
+| Field | Value |
+|---|---|
+| Finding | Template approval is a field that an administrator sets |
+| Explanation | The permitted parameters of the administration form include the approval flag and the provider's content identifier. |
+| Repository | `gymsales` |
+| File | `app/controllers/admin/templates_controller.rb` |
+| Function/Class | `permitted_params` |
+| Line Reference | L27-L31 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No code that reads the approval status from the provider was found by keyword search. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-06**
+
+| Field | Value |
+|---|---|
+| Finding | Twilio callbacks are accepted without a signature check |
+| Explanation | The signature check returns true; the verification code beneath it is commented out. |
+| Repository | `gymsales` |
+| File | `app/services/external_whatsapp_callback.rb` |
+| Function/Class | `check_signature` |
+| Line Reference | L64-L74 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Read from code; not tested. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**Y-07**
+
+| Field | Value |
+|---|---|
+| Finding | A delivery status is offered to Glofox only behind a per-company switch |
+| Explanation | The forwarder requires an outbound message that came from Glofox and an enabled feature switch for the company. |
+| Repository | `gymsales` |
+| File | `app/services/glofox_whatsapp_status_forwarder.rb` |
+| Function/Class | `eligible?` |
+| Line Reference | L27-L39 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The state of the switch is runtime data. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-08**
+
+| Field | Value |
+|---|---|
+| Finding | A route in `communications` that receives a GymSales delivery status |
+| Explanation | The webhook handler registers ten routes. The only GymSales route is the inbound-message route. |
+| Repository | `communications` |
+| File | `cmd/communications/internal/usecases/webhook/handler.go` |
+| Function/Class | `RegisterEndpoints` |
+| Line Reference | L106-L117 |
+| Evidence Type | Direct code implementation |
+| Confidence | NOT FOUND |
+| Limitations | Not found at the analysed commit, which is one day older than the analysed GymSales commit. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+**Y-09**
+
+| Field | Value |
+|---|---|
+| Finding | WhatsApp message text is stored in a GymSales table |
+| Explanation | The table has columns for sender, recipient, text, status, provider identifier and the Glofox location reference. |
+| Repository | `gymsales` |
+| File | `db/schema.rb` |
+| Function/Class | `external_whatsapps` |
+| Line Reference | L984-L1006 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No clean-up job for the table was found by keyword search. |
+| Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
 
 ### Meeting context
 

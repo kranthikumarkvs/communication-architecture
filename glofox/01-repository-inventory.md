@@ -1,6 +1,8 @@
 # 01 — Repository inventory
 
-All five folders under `glofoxinc/` were inventoried. Each is an independent git repository. The parent folder is not a repository.
+The five repositories provided for this analysis were inventoried: `api`, `automations`, `communications`, `gopkg` and `horus`. Each is an independent git repository. The parent folder `glofoxinc/` is not a repository. On 17 December 2026 eight more repositories were added to that folder (`gf-app-infra`, `gf-cloudwatch-alarms`, `gf-v3-infra`, `gf-routing-infra`, `users`, `auth-v2`, `member-aggregate` and `glofox`).
+
+**Update of 18 December 2026.** Those eight were analysed on 18 December, together with the WhatsApp path of a separate clone of `gymsales`, which belongs to another product. They are inventoried in the section "Repositories added on 18 December 2026" below. The sections for the first five repositories are unchanged except where marked. The commits that were read are listed in the [README](README.md).
 
 ## Summary table
 
@@ -13,6 +15,8 @@ All five folders under `glofoxinc/` were inventoried. Each is an independent git
 | `gopkg` | Go monorepo of twelve services. **Desk** is the relevant one: backend of the internal support tool | SMS enablement and sender registration, SMS balance and top-up via Horus, proxy to `communications`, SMS credit subscriptions, APNs certificate asset paths | Go (README states 1.25), `gorilla/mux` | Twilio SDK, MongoDB driver, Stripe, LaunchDarkly | `gopkg/cmd/desk/usecases/sms/http.go:L38-L110` |
 
 Ownership evidence: `communications/CODEOWNERS` assigns the whole repository to the GitHub team `@glofoxinc/connect`. `api/CODEOWNERS` assigns the communications, notifications and consent paths to the same team (lines 79, 106, 140–141, 153, 157–161, 208–209, 220, 233–234) and dictionaries to `@glofoxinc/locations-squad` (lines 83, 194). `automations/.github/CODEOWNERS:L1` assigns that whole repository to `@glofoxinc/connect` as well. No `CODEOWNERS` file was found in `horus` or `gopkg`.
+
+Ownership evidence in the added repositories: `users/CODEOWNERS:L1-L2` and `auth-v2/CODEOWNERS:L1-L2` name `@glofoxinc/users`; `member-aggregate/CODEOWNERS:L1-L2` names `@glofoxinc/crm-ops`; `glofox/.github/CODEOWNERS:L7` gives `notifier-pusher` to `@glofoxinc/platform` and `glofox/.github/CODEOWNERS:L4` gives the login package to `@glofoxinc/users`; `gf-routing-infra/CODEOWNERS:L1-L2` names `@glofoxinc/SRE`. No `CODEOWNERS` file was found in `gf-app-infra`, `gf-cloudwatch-alarms` or `gf-v3-infra`. The GymSales file was not read.
 
 ---
 
@@ -93,6 +97,26 @@ Declared but not traced: `go-redis` appears in `go.mod` and one interface file (
 
 ---
 
+## Repositories added on 18 December 2026
+
+Only the parts that touch member communication were read. Each row names the document that describes the repository and that lists what was not read.
+
+| Repository | What it is | Why it matters for communications | Language and main dependencies | Described in |
+|---|---|---|---|---|
+| `users` | One Go service, deployed as an API and as a queue consumer | Publishes the password-reset email command and the `NEW_MEMBER_ADDED` and `CONSENT_UPDATED` events; stores a member's push device; writes consent at registration; formats the phone number that SMS uses | Go 1.25, `gorilla/mux`, MongoDB driver, Redis, `message-libs-go` (`users/go.mod:L15`) | [27](27-users-auth-and-audience-services.md), section B |
+| `auth-v2` | One Go service for sign-in helpers | Publishes the sign-in code and account-verification emails with a priority attribute, and the password-changed notice | Go 1.25, `gorilla/mux`, MongoDB driver, `message-libs-go` (`auth-v2/go.mod:L13`) | [27](27-users-auth-and-audience-services.md), section C |
+| `member-aggregate` | Two Go services in one repository: `member-aggregate` and `audiences` | Turns a campaign audience into the list of members that `automations` messages; holds a third copy of marketing consent flags | Go 1.25, `gorilla/mux`, an analytics query engine client, MongoDB for audiences (`member-aggregate/go.mod:L14`) | [27](27-users-auth-and-audience-services.md), section D |
+| `glofox` | A TypeScript monorepo of eight packages: `auth`, `booking`, `booking-api`, `domain-events`, `eventkit`, `logger`, `notifier-pusher`, `notifier-webhooks` | `notifier-pusher` sends the SMS of the older Horus path and passes events to partners, a mailing-list provider and GymSales. `auth` is the login service that asks `auth-v2` for sign-in codes | TypeScript on Node, the Twilio and Intercom clients, Redis, MongoDB (`glofox/packages/notifier-pusher/package.json:L37-L48`) | [26](26-notifier-pusher-and-horus-sms.md) |
+| `gf-app-infra` | Infrastructure definitions: queues, topics, databases, buckets, the front door, the list of services | The subscription, receive limit and dead-letter queue of every queue in this package; the topic archive; the attachment bucket's expiry | Terraform: 59 definition files and 14 variable files | [24](24-messaging-infrastructure-and-alerting.md), [25](25-gateway-routing-and-exposure.md) |
+| `gf-cloudwatch-alarms` | Alarm definitions and their routing to chat channels | Which services and queues have alarms, and which do not | Terraform: 19 definition files and 4 variable files | [24](24-messaging-infrastructure-and-alerting.md), section H |
+| `gf-routing-infra` | Three routing gateways and their route tables | Which implementation receives the traffic of each path, in production and elsewhere | Terraform, with a small authorizer function in JavaScript | [25](25-gateway-routing-and-exposure.md), section D |
+| `gf-v3-infra` | The public HTTP gateway | The prefixes under which `communications`, `push-notifications`, `automations`, `audiences` and others are published | Terraform: 18 definition files and 14 variable files | [25](25-gateway-routing-and-exposure.md), section C |
+| `gymsales` (separate clone; another product) | A Ruby on Rails application | The far side of WhatsApp: the partner API that Glofox calls, the Twilio sender, the callbacks, template approval, message storage | Ruby on Rails with a background job system | [28](28-gymsales-side-of-whatsapp.md) |
+
+Packages of `glofox` that were not read: `booking`, `booking-api` and `logger`. `notifier-webhooks` was looked at only as far as its description and file list: it pushes class-event changes (created, updated, deleted) to webhook subscribers, and nothing in its file list handles a member message (`glofox/packages/notifier-webhooks/package.json:L2-L4`). `domain-events` and `eventkit` were read only where `notifier-pusher` uses them.
+
+---
+
 ## Cross-repository dependency map
 
 ```mermaid
@@ -104,8 +128,10 @@ flowchart TB
     REP["communications-reports<br/>(in communications repo)"]
     HORUS["horus"]
     DESK["gopkg / desk"]
-    EXT1["notifier-pusher<br/>NOT PROVIDED"]
-    EXT2["users service<br/>NOT PROVIDED"]
+    EXT1["notifier-pusher<br/>(in glofox repo, read 18 Dec)"]
+    EXT2["users<br/>(read 18 Dec)"]
+    AUTHV2["auth-v2<br/>(read 18 Dec)"]
+    MA["member-aggregate<br/>(read 18 Dec)"]
 
     AUTO -- "SNS commands: SendEmailV1, SendSMSV1, SEND_PUSH, SEND_WHATSAPP" --> COMMS
     AUTO -- "HTTP GET consent-status" --> COMMS
@@ -120,26 +146,33 @@ flowchart TB
     DESK -- "HTTP SMS configuration proxy" --> COMMS
     DESK -- "HTTP balance, bundles, top-up" --> HORUS
     HORUS -- "HTTP latest message upsert" --> COMMS
-    HORUS -. "SNS SMS_TRIGGERED" .-> EXT1
-    PUSH -. "SNS device registration events" .-> EXT2
-    EXT2 -. "SNS SEND_EMAIL_FROM_TEMPLATE, NEW_MEMBER_ADDED" .-> COMMS
+    HORUS -- "SNS SMS_TRIGGERED" --> EXT1
+    EXT1 -- "HTTP SMS configuration" --> COMMS
+    EXT1 -- "HTTP failure report" --> HORUS
+    PUSH -- "SNS device registration events" --> EXT2
+    EXT2 -- "SNS SEND_EMAIL_FROM_TEMPLATE, NEW_MEMBER_ADDED" --> COMMS
+    EXT2 -- "HTTP schema, consents" --> COMMS
+    AUTHV2 -- "SNS SendEmailV1" --> COMMS
+    AUTO -- "HTTP recipients" --> MA
     COMMS --- DB[("Shared MongoDB<br/>Core, Communications, Desk databases")]
     CORE --- DB
     HORUS --- DB
     DESK --- DB
     AUTO --- DB
+    EXT2 --- DB
+    EXT1 --- DB
 ```
 
-Solid lines are confirmed in the code of both ends or in the calling end plus the shared contract. Dotted lines end in a repository that was not provided; the edge is known only from the caller or from `message-libs-go`. Details and evidence for every edge are in [15-cross-repository-dependencies.md](15-cross-repository-dependencies.md).
+Solid lines are confirmed in the code of both ends or in the calling end plus the shared contract. In the first version three edges were dotted because they ended in a repository that was not provided. Those repositories were read on 18 December 2026 and the edges are now solid; the fuller map in [15](15-cross-repository-dependencies.md) still has dotted edges to services that remain unread. Details and evidence for every edge are in [15-cross-repository-dependencies.md](15-cross-repository-dependencies.md).
 
 ## Answers to the discovery questions
 
 | Question | Answer |
 |---|---|
-| Which repository initiates communication? | `automations` (automated), `api` (transactional email, group push), `communications` HTTP API (staff sends from dashboard and apps), `horus` (legacy SMS). A `users` service and `notifier-pusher` also initiate but were not provided. |
+| Which repository initiates communication? | `automations` (automated), `api` (transactional email, group push), `communications` HTTP API (staff sends from dashboard and apps), `horus` (legacy SMS). Added 18 December: `users` (password-reset email, the new-member event that produces the welcome email) and `auth-v2` (sign-in and verification codes). `notifier-pusher` does not initiate member messages; it sends the SMS that Horus initiates. |
 | Which constructs messages? | Content is authored upstream. `automations` resolves its own merge tags before publishing. `communications` resolves a second set of tokens, appends SMS suffixes and renders transactional templates. |
-| Which sends messages? | `communications` for email, SMS and WhatsApp. `push-notifications` for FCM and APNs. |
-| Which manages preferences? | `communications` (purpose-level consent) and `api` (legacy per-channel flags on the user). |
-| Which processes provider callbacks? | `communications` (SendGrid, Twilio, GymSales). Legacy Twilio callbacks also exist in `horus`, `api` and `gopkg/cmd/desk`. |
+| Which sends messages? | `communications` for email, SMS and WhatsApp. `push-notifications` for FCM and APNs. Added 18 December: `notifier-pusher` for the SMS of the older Horus path, through Twilio Notify; and GymSales, which makes the actual WhatsApp call to Twilio. |
+| Which manages preferences? | `communications` (purpose-level consent) and `api` (legacy per-channel flags on the user). Added 18 December: consent is also written by `users` at registration and by a mailing-list webhook in `api`. |
+| Which processes provider callbacks? | `communications` (SendGrid, Twilio, GymSales). Legacy Twilio callbacks also exist in `horus`, `api` and `gopkg/cmd/desk`. Added 18 December: Horus is where the status callbacks of the older SMS path are pointed; GymSales receives Twilio's WhatsApp callbacks; the Core API receives the mailing-list provider's webhook. |
 | Which stores delivery status? | SMS: `message_reports` in the Core database. Email: MySQL `email_report` via `communications-reports`. Push: `logs` in the `pusher` database. WhatsApp: GymSales. |
 | Which manages templates? | Four stores: see [20](20-communication-templates-deep-dive.md). |
