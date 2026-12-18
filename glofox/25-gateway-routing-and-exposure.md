@@ -52,6 +52,9 @@ Defined in `gf-v3-infra`. Each service gets a fixed prefix, six HTTP methods and
 | `/member-aggregate-api/{proxy+}` | `member-aggregate` | `gf-v3-infra/modules/http-api-gateway/main.tf:L506-L531` |
 | `/auth-v2-api/{proxy+}` | `auth-v2` | `gf-v3-infra/modules/http-api-gateway/main.tf:L709-L734` |
 | `/v3.0/members/{user_id}/push-notifications`, `/v3.0/push-notifications/{proxy+}` | `push-notifications` | `gf-v3-infra/modules/http-api-gateway/main.tf:L972-L1013` |
+| `/task-management-api/v1/{proxy+}` (second pass, 18 Dec) | Task management. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L640-L653` |
+| `/signup-api/v3/{proxy+}` (second pass, 18 Dec) | A sign-up service. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L205-L218` |
+| `/external-crm-integrations/{proxy+}`, `/integrators-api/{proxy+}` (second pass, 18 Dec) | An external CRM integration service and an integrators API. Not provided | `gf-v3-infra/modules/http-api-gateway/main.tf:L682-L707`, `gf-v3-infra/modules/http-api-gateway/main.tf:L862-L867` |
 
 | Property | Value | Evidence |
 |---|---|---|
@@ -98,8 +101,13 @@ From `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars`. "Core API" is 
 | `/2.0/register` | Core API | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L500-L503` |
 | Horus: message reports, messages, message templates, message bundles, message credits, automated messages, `/v1/messages/failure`, and catch-alls for `/v1/` and `/v2/` | `horus` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L345-L439` |
 | `/v3.0/partner-authorizations` and `/exchange` | `auth-v2` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1406-L1413` |
+| The member's notification list: `/branch/{branch}/user/{user}/notifications/` and below, `/2.0/branches/{branch}/users/{user}/notifications` (second pass, 18 Dec) | Core API | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473` |
+| `/2.0/waivers`, `/2.2/electronic-agreements/` and below, the agreement paths of a member, `/2.3/branches/{branch}/agreements-template/` and below (second pass, 18 Dec) | Core API. The second of these includes the public redirect that a signature email links to | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L775-L798` |
+| `/agreements/` and below, `/v3.0/document-templates` and below (second pass, 18 Dec) | A backend named `agreements` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L295-L300`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1433-L1438` |
+| Leads and interactions, versions 2.1 and 2.3 (second pass, 18 Dec) | Core API, except a location's marketing sources, which go to a backend named `tags` | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L811-L833`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1075-L1081` |
+| A GoHighLevel sign-in callback, a webhook path and three settings paths under `/v3.0/integrations/ghl` (second pass, 18 Dec) | A backend named `integrations-ghl`. Not provided | `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1355-L1374` |
 
-Production has 329 route patterns and the other table has 364 (counted by script).
+Production has 329 route patterns and the other table has 364 (counted by script). The rows marked "second pass" were added after a check of in-app, chat, voice, video and form-related communication; the flows are in [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md).
 
 ### D.3 Where the test table differs
 

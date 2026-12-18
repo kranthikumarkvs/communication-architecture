@@ -1,14 +1,14 @@
 # Glofox communication architecture — documentation package
 
-Code-first reverse engineering of how Glofox sends and receives SMS, email, push notifications and WhatsApp messages, and how it manages consent and preferences. Written for engineers, architects and product stakeholders who have never worked on Glofox.
+Code-first reverse engineering of how Glofox sends and receives SMS, email, push notifications and WhatsApp messages, and how it manages consent and preferences. Since a second pass on 18 December 2026 it also covers what the code holds for in-app, chat, voice, video and form-related communication, with a deep dive for each. Written for engineers, architects and product stakeholders who have never worked on Glofox.
 
 | | |
 |---|---|
-| Prepared | 17 December 2026. Extended on 18 December 2026 |
+| Prepared | 17 December 2026. Extended on 18 December 2026, and again that day in a second pass |
 | Method | Read-only static analysis. No services, tests or scripts from the repositories were executed. No provider APIs were called. |
 | Repositories analysed | First version: `api`, `automations`, `communications`, `gopkg`, `horus`. Added on 18 December 2026: `users`, `auth-v2`, `member-aggregate`, `glofox` (for `notifier-pusher` and the login service), `gf-app-infra`, `gf-cloudwatch-alarms`, `gf-routing-infra`, `gf-v3-infra`, and the WhatsApp path of `gymsales`, which belongs to another product and sits in a separate folder |
 | Context used | Meeting transcript of 16 December 2026 (IPS platform alignment) and the IPS Communication Requirements Template. Both are context, not proof. |
-| Status | Corrected on 17 December 2026 and extended on 18 December 2026; see [Corrections](#corrections) and [What the 18 December extension changed](#what-the-18-december-extension-changed). Deep for `communications`, partial for every other repository; see [Coverage by code area](#coverage-by-code-area). Of the 23 gaps in [17-unknowns-and-gaps.md](17-unknowns-and-gaps.md), 4 are closed, 10 are narrowed and 9 are open. |
+| Status | Corrected on 17 December 2026 and extended twice on 18 December 2026; see [Corrections](#corrections), [What the 18 December extension changed](#what-the-18-december-extension-changed) and [What the second pass of 18 December changed](#what-the-second-pass-of-18-december-changed). Deep for `communications`, partial for every other repository; see [Coverage by code area](#coverage-by-code-area). Of the 27 gaps in [17-unknowns-and-gaps.md](17-unknowns-and-gaps.md), 4 are closed, 11 are narrowed and 12 are open. |
 
 ## Start here
 
@@ -21,7 +21,8 @@ Code-first reverse engineering of how Glofox sends and receives SMS, email, push
 | Check a claim against source | [19-evidence-index.md](19-evidence-index.md) |
 | Know what a queue does with a failing command, and what has an alarm | [24-messaging-infrastructure-and-alerting.md](24-messaging-infrastructure-and-alerting.md) |
 | Know which service answers a path in production | [25-gateway-routing-and-exposure.md](25-gateway-routing-and-exposure.md) |
-| See what changed on 18 December | [What the 18 December extension changed](#what-the-18-december-extension-changed) |
+| See what changed on 18 December | [What the 18 December extension changed](#what-the-18-december-extension-changed), [What the second pass of 18 December changed](#what-the-second-pass-of-18-december-changed) |
+| Know whether Glofox has in-app messages, chat, voice, video or forms | [29-in-app-deep-dive.md](29-in-app-deep-dive.md), [30-chat-deep-dive.md](30-chat-deep-dive.md), [31-voice-deep-dive.md](31-voice-deep-dive.md), [32-video-deep-dive.md](32-video-deep-dive.md), [33-forms-deep-dive.md](33-forms-deep-dive.md). The five are summarised in one table in [00-executive-summary.md](00-executive-summary.md) |
 
 ## Contents
 
@@ -56,6 +57,11 @@ Code-first reverse engineering of how Glofox sends and receives SMS, email, push
 | 26 | [notifier-pusher and the Horus SMS path](26-notifier-pusher-and-horus-sms.md) | Added 18 December. The older SMS path end to end, partner webhooks, the mailing-list link, the GymSales member sync |
 | 27 | [Users, auth and audience services](27-users-auth-and-audience-services.md) | Added 18 December. Device storage, registration, password reset, sign-in codes on the priority queue, how an audience becomes a recipient list |
 | 28 | [GymSales side of WhatsApp](28-gymsales-side-of-whatsapp.md) | Added 18 December. What happens to a WhatsApp message after Glofox hands it over: provider, session rule, consent notice, templates, statuses, storage |
+| 29 | [In-app deep dive](29-in-app-deep-dive.md) | Added in the second pass of 18 December. The member's notification feed in its two implementations, announcements, the staff conversation view, staff tasks that an automation creates; what was not found, with the searches |
+| 30 | [Chat deep dive](30-chat-deep-dive.md) | Added in the second pass of 18 December. Conversations over SMS and WhatsApp as the nearest thing to chat, the support tools that receive staff records, words that look like chat and are not; what was not found, with the searches |
+| 31 | [Voice deep dive](31-voice-deep-dive.md) | Added in the second pass of 18 December. Call logging on a lead, call tasks for staff, phone call as a consent channel; what was not found, with the searches |
+| 32 | [Video deep dive](32-video-deep-dive.md) | Added in the second pass of 18 December. Online classes: the join link a member receives, how it is built and where it travels, the services around it; video on an announcement; what was not found, with the searches |
+| 33 | [Forms deep dive](33-forms-deep-dive.md) | Added in the second pass of 18 December. Electronic agreements, waivers and terms, registration and a location's own questions, leads and their sources, the bot check, cancellation requests, services seen by name only; what was not found, with the searches |
 
 ## Recommended reading order
 
@@ -65,7 +71,7 @@ Code-first reverse engineering of how Glofox sends and receives SMS, email, push
 4. The deep dive for the channel you care about (03 to 07, 20, 22), then 23 for what `automations` decides before a send
 5. 09 Providers and 10 Tenant configuration
 6. 12 Reliability and 14 Security
-7. 24 Infrastructure and 25 Gateways, then 26 to 28 for the services around the edge
+7. 24 Infrastructure and 25 Gateways, then 26 to 28 for the services around the edge, and 29 to 33 for in-app, chat, voice, video and forms
 8. 17 Unknowns and gaps
 
 ## How evidence is written
@@ -97,6 +103,8 @@ Line numbers are valid for these commits only. The eight repositories added on 1
 | `gf-v3-infra` | `master` | `c5c279963e85f264ba6d055e685fa1c724b4af40` |
 | `gymsales` (separate folder) | `master` | `4b803c5c5a044fe373417628a624ea68cfabcaab` |
 
+The second pass of 18 December was made on clones of the thirteen Glofox repositories in the analysis workspace, at the same commits. For two of the five repositories of the first version, whose default branches had moved on, the pinned commit was fetched and checked out. `gymsales` was not read again.
+
 ### Confidence labels
 
 | Label | Meaning |
@@ -116,30 +124,37 @@ One statement in the package rests on an outside source and says so where it app
 
 - No application source code was modified. The only files written are in this `docs/communication-architecture/glofox/` folder, which sits outside every repository that was analysed.
 - The `gymsales` repository and the `notifier-pusher` package contain environment and key files. None was opened.
-- No customer brand is named. Two runtimes of `notifier-pusher` that each serve one customer brand are called "brand runtimes" and were not read.
+- No customer brand is named. Two runtimes of `notifier-pusher` that each serve one customer brand are called "brand runtimes" and were not read. A list of public routes in the Core API holds two route names taken from a customer's name; the file is cited by line range and the names are not reproduced.
 - No secret values, API keys, tokens, provider account identifiers, customer mailbox addresses or personal names appear in these documents. Where source contains such values, the document points at the file and line without reproducing the value.
 - Vendored code under `communications/vendor/` was read only for the shared messaging contract (`message-libs-go`), because it defines queue names, topic names and event schemas that cross repository boundaries.
 - Each repository ships a `semantic-index/` folder written by earlier tooling. It was used for orientation only. Its line numbers had drifted, so every reference here was re-read from the current files.
 
 ## Verification performed
 
-Three runs. The first on 17 December 2026 against the 24 files of the first version. The second the same day against 25 files, after the corrections listed below. The third on 18 December 2026 against all 30 files, after the extension. The results shown are those of the third run unless a row says otherwise.
+Five runs. The first on 17 December 2026 against the 24 files of the first version. The second the same day against 25 files, after the corrections listed below. The third on 18 December 2026 against 30 files, after the extension. The fourth later that day against 31 files, after the second pass. The fifth the same day against all 35 files, after the one document written in the second pass was split into five deep dives. The results shown are those of the fifth run unless a row says otherwise.
+
+The fourth and fifth runs were made in the analysis workspace, on clones of the thirteen Glofox repositories at the pinned commits. The `gymsales` clone is not in that workspace. Its commit was re-read at the end and is unchanged, and none of the 177 references to its 30 files changed, so they rest on the check of the third run.
 
 | Check | Method | Result |
 |---|---|---|
 | Every analysed repository inventoried | The thirteen Glofox repositories and the `gymsales` path compared with [01](01-repository-inventory.md) | 14 of 14 |
-| Source references exist | A read-only script on the machine that holds the repositories resolved every reference and every evidence-index record. A path must exist with the same letter case, and the file must have at least as many lines as the reference cites | 2,571 references to 539 files, and 38 mentions of a folder. 0 failures |
-| Source references say what is claimed, evidence index | For each of the 163 code records, the symbol named in the record was searched in the cited lines | 133 records name a symbol. 116 matched in the cited lines. 16 cite a few lines inside the named function, whose declaration is up to 60 lines earlier. 1 names a family of settings and was confirmed by count. The other 30 records name no symbol (route entries, deployment settings) |
-| Source references say what is claimed, new references | The 640 references that were not in the first version were listed. Each was first matched against an identifier named in its own sentence. Every reference that did not match automatically was printed as the first defining line of the cited range beside the sentence it supports, and read | 212 matched automatically. 344 were printed and read, with no mismatch found. The remaining 84 are the `automations` references added in the corrections of 17 December; they were checked in the second run and not read again |
-| Line numbers still valid | Commit of each repository re-read at the end | Unchanged from the table above, for all fourteen |
-| Mermaid syntax | Every diagram block parsed with Mermaid 10 | 54 of 54 |
-| Markdown links | Every relative link resolved to a file in this folder | 869 links, with their section anchors. 0 broken |
-| Table shape | Every table row compared with its header for the number of cells | 478 tables. 0 rows with a different number of cells |
-| Sensitive content | Pattern scan for provider identifiers, keys, tokens, email addresses, account numbers, addresses of services and webhooks, customer brand names and meeting participants' names | 0 hits. The only long hexadecimal strings are the fourteen commit hashes, and the only web address is the outside source named under Evidence types. Participants' names were taken from the transcript's speaker labels and brand names from runtime, queue and deployment names; none appears in the package |
-| No source changed | `git status` read without taking locks, in all fourteen repositories | No modified, added or deleted file in any of them |
-| Statements of absence | Second run: fourteen capability topics that the package reports as "not found" were searched by keyword across the first five repositories. Third run: the new statements of absence rest on keyword searches, each named beside the statement or in that document's section on what was not read or not found | Second run: three statements corrected. Third run: 24 searches recorded, among them alarms for three queues, gateway routes for internal prefixes, other publishers of the priority attribute, writers of the audience data, a receiving route for GymSales statuses, use of the idempotency key in GymSales, publishers of the mailing-list bulk sync, frequency caps and erasure handlers in the added services |
+| Source references exist | A read-only script resolved every reference and every evidence-index record. A path must exist with the same letter case, and the file must have at least as many lines as the reference cites | 3,057 references to 643 files, and 45 mentions of a folder. 0 failures among the 2,880 references and 613 files in the thirteen Glofox repositories |
+| Source references say what is claimed, evidence index | For each of the 186 code records, the symbol named in the record was searched in the cited lines | 156 records name a symbol. 139 matched in the cited lines, the 23 new records among them. 16 cite a few lines inside the named function, whose declaration is up to 60 lines earlier. 1 names a family of settings and was confirmed by count. The other 30 records name no symbol (route entries, deployment settings). The 8 records in `gymsales` were not checked again |
+| Source references say what is claimed, new references | Third run: the 640 references that were not in the first version were matched against an identifier in their own sentence, and every one that did not match was printed beside its sentence and read. Fourth run: the 250 distinct references that were not in the third run were printed as the first and last line of the cited range, and read beside the sentence they support. Fifth run: the references of the five deep dives were compared with those of the document they replace | Third run: 212 matched automatically, 344 were printed and read, 84 had been checked in the second run. Fourth run: 250 printed and read, 218 of them in the document that is now [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md). Fifth run: all 231 references of that document are in the five deep dives; one reference is new to the package, an owner line in a `CODEOWNERS` file, and was read |
+| Line numbers still valid | Commit of each repository re-read at the end, in the workspace clones and in the repositories as provided | Unchanged from the table above, for all fourteen |
+| Mermaid syntax | Every diagram block parsed with Mermaid 10 | 57 of 57 |
+| Markdown links | Every relative link resolved to a file in this folder | 1,153 links, with their section anchors. 0 broken |
+| Table shape | Every table row compared with its header for the number of cells | 569 tables. 0 rows with a different number of cells |
+| Sensitive content | Pattern scan for provider identifiers, keys, tokens, email addresses, account numbers, addresses of services and webhooks, customer brand names and meeting participants' names | 0 hits. The only long hexadecimal strings are the fourteen commit hashes, and the only web address is the outside source named under Evidence types. Participants' names were taken from the transcript's speaker labels and brand names from runtime, queue, route and deployment names; none appears in the package |
+| No source changed | `git status` read without taking locks. Third run: all fourteen repositories. Fourth and fifth runs: the thirteen workspace clones. Of the repositories as provided, the second pass and the split read only the commit identifiers, at the end | No modified, added or deleted file in any of them. The commits of the repositories as provided are unchanged |
+| Statements of absence | Second run: fourteen capability topics that the package reports as "not found" were searched by keyword across the first five repositories. Third run: the new statements of absence rest on keyword searches, each named beside the statement or in that document's section on what was not read or not found. Fourth run: one script ran every search behind the new statements across the thirteen Glofox repositories, and its hit counts are in section H of each of [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md). Fifth run: the same script was run again and its output compared with that of the fourth run | Second run: three statements corrected. Third run: 24 searches recorded. Fourth run: 22 searches recorded. Fifth run: identical output. One recorded row was corrected: a word that had been searched, with the 88 files it matched, was missing from the list in [32](32-video-deep-dive.md), section H |
+| Nothing lost in the split | Fifth run: every paragraph, table cell, reference and diagram of the document that was split was looked up in the five deep dives and in the summary table of [00](00-executive-summary.md) | 669 paragraphs and cells. 557 are present word for word. The other 112 are headings, pointers to a section that moved, and tables whose rows were shared out among the deep dives; each was read. All 231 references and all three diagrams are present |
 
-What was executed, and why: no application code, test, build or service from the repositories was run. The work used read-only shell commands (list, search, print lines) and, for the checks above, a few short scripts written for this analysis and kept outside the repositories and outside this folder. They were needed because the brief requires that file paths and line references be checked against the actual source files. The only git commands used were read-only: `ls-files` to confirm the letter case of a path, `rev-parse` to read the commits, `log` to read a commit date, and `status` with optional locks switched off. One web search was made, for the end date of Twilio Notify; no provider interface was called.
+The checks of the fourth run led to seven corrections before delivery: one reference to the wrong line, two line ranges, and four statements (where the online class link travels, whether a staff task passes the duplicate guard, how long a queue keeps a message by default, and which registrations start as a warm lead).
+
+The fifth run changed no finding. The split moved text into five documents and renumbered their sections; every pointer to the old sections was rewritten, in the documents and in the evidence index. Two things were added on the way: six ownership rows, read again from `CODEOWNERS` files, and the correction to one recorded search named in the table. One count in the table was also corrected: 8 evidence records cite `gymsales`, not 9; the ninth record of that group cites `communications` and was checked with the others.
+
+What was executed, and why: no application code, test, build or service from the repositories was run. The work used read-only shell commands (list, search, print lines) and, for the checks above, a few short scripts written for this analysis and kept outside the repositories and outside this folder. They were needed because the brief requires that file paths and line references be checked against the actual source files. The only git commands used on the repositories as provided were read-only: `ls-files` to confirm the letter case of a path, `rev-parse` to read the commits, `log` to read a commit date, and `status` with optional locks switched off. For the second pass, the thirteen Glofox repositories were cloned into the analysis workspace and, where needed, the pinned commit was fetched and checked out there; nothing was written to the repositories as provided, where only `rev-parse` was run at the end. One web search was made, for the end date of Twilio Notify; no provider interface was called.
 
 What these checks do not prove: that a statement's interpretation of the code is right. That rests on reading, and on the review of the owning team. The automatic match in the fourth row is a weak test on its own: it shows that the cited lines mention something the sentence names, not that the sentence is true.
 
@@ -147,7 +162,7 @@ What these checks do not prove: that a statement's interpretation of the code is
 
 | Item | Status |
 |---|---|
-| Each discovered capability documented | SMS, email, push, WhatsApp, consent, preferences, templates, the supporting capabilities in [22](22-announcements-and-supporting-capabilities.md), the automation rules in [23](23-automations-send-decisions.md), and since 18 December the infrastructure, gateways, the older SMS path, the account emails, audiences and the GymSales side of WhatsApp in [24](24-messaging-infrastructure-and-alerting.md) to [28](28-gymsales-side-of-whatsapp.md). Not every capability in the analysed repositories has been discovered; see Coverage by code area |
+| Each discovered capability documented | SMS, email, push, WhatsApp, consent, preferences, templates, the supporting capabilities in [22](22-announcements-and-supporting-capabilities.md), the automation rules in [23](23-automations-send-decisions.md), since 18 December the infrastructure, gateways, the older SMS path, the account emails, audiences and the GymSales side of WhatsApp in [24](24-messaging-infrastructure-and-alerting.md) to [28](28-gymsales-side-of-whatsapp.md), and since the second pass the in-app, chat, voice, video and form-related capabilities in [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md). Not every capability in the analysed repositories has been discovered; see Coverage by code area |
 | Major workflows have traceable entry points | Yes; each deep dive has a reading-order table that starts at the entry point |
 | Provider integrations have code references | Yes; [09](09-provider-integrations.md) |
 | Tenant configuration investigated | Yes; [10](10-tenant-configuration.md) |
@@ -156,7 +171,7 @@ What these checks do not prove: that a statement's interpretation of the code is
 | Failure handling investigated | Yes; [12](12-reliability-and-error-handling.md), [24](24-messaging-infrastructure-and-alerting.md) |
 | Operational tooling investigated | Yes; [13](13-observability-and-operations.md), [24](24-messaging-infrastructure-and-alerting.md) |
 | Diagrams reflect verified findings | Each diagram sits beside, or links to, the evidence for its elements |
-| Unknowns documented | 23 gaps in [17](17-unknowns-and-gaps.md): 4 closed, 10 narrowed, 9 open |
+| Unknowns documented | 27 gaps in [17](17-unknowns-and-gaps.md): 4 closed, 11 narrowed, 12 open |
 | Sections incomplete for lack of evidence | Listed at the end of [17](17-unknowns-and-gaps.md) |
 
 Coverage is **not** complete, even inside the analysed repositories. It is deep for `communications` and partial for everything else. The Core API, `automations`, Horus and `gopkg` were read where a traced send path touched them. The eight repositories added on 18 December were read only where they touch member communication, and `gymsales` only for the WhatsApp path. It is also not complete for Glofox communications as a whole: the front ends, several services, the shared infrastructure modules and the MongoDB cluster definitions were not part of the analysis. *Corrected on 17 December 2026: the first version said coverage of the five repositories was complete.*
@@ -201,54 +216,83 @@ These are not misreadings of the first five repositories. Each statement was tru
 
 **What this says about the method.** The first version drew conclusions about the platform from five repositories and labelled the rest "not provided". That label was accurate, and the gaps were listed, but several sentences read as if the absence had been established. The rule adopted on 17 December, that a statement of absence needs a recorded search, now also carries its scope: every "not found" names the repositories that were searched.
 
+## What the second pass of 18 December changed
+
+The question was whether in-app, chat, voice, video and form-related communication had been missed. Nothing the package had said about them was wrong, but it had said very little: they appeared as single rows inside documents about the four channels. Five statements changed or gained their evidence.
+
+| # | What the package said | What the second pass shows | Changed in |
+|---|---|---|---|
+| 21 | The Intercom runtime of `notifier-pusher` is a customer-messaging sync and was not read | Read. It copies staff and location records to a support tool for studio staff and skips members. It is not a channel to members | 09, 14, 15, 17, 26, 30 |
+| 22 | The task action in `automations` was not read | Read. It creates a task for staff in a task-management service and sends nothing | 01, 17 §15, 23, 29 |
+| 23 | Phone calls exist only as a consent channel | Also as two interaction types that staff can log on a lead, and as a task type. Still nothing places a call | 18, 22, 31 |
+| 24 | The Core API notification list was not compared with the newer one | Read. A second implementation of the member's list; the production route table still sends two of its paths to the Core API | 05, 17, 25, 29 |
+| 25 | The agreement emails and the online class confirmation were single rows in a list of Core API listeners | Traced end to end: the document provider, the links a member receives, webhooks, queues and alarms; and for online classes, the link and the service behind it, whose code was not provided | 04, 09, 10, 11, 14, 15, 20, 24, 25, 32, 33 |
+
+New in the package, with no earlier statement to correct: waivers and terms, a location's own registration questions, lead source capture, the bot check, the cancellation-request email, and eight services or pages that appear by name only. All are in [33](33-forms-deep-dive.md), except two of the eight services: task management is in [29](29-in-app-deep-dive.md) and the live class link service in [32](32-video-deep-dive.md). Four gaps were opened for what could not be read: [17](17-unknowns-and-gaps.md), §24 to §27.
+
+**What this says about the method.** The first two versions followed the channels named in the brief outward from `communications`. A capability that does not send through those channels, or that uses them only for one email, was never on a path that was traced. The second pass started from the question instead: a keyword survey of all thirteen repositories for each area, then a reading of whatever matched. The surveys and what they hit are recorded in section H of each of [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md), so that each "not found" can be repeated.
+
+**One document became five.** The second pass was first written as a single document. It was split the same day into [29](29-in-app-deep-dive.md) for in-app, [30](30-chat-deep-dive.md) for chat, [31](31-voice-deep-dive.md) for voice, [32](32-video-deep-dive.md) for video and [33](33-forms-deep-dive.md) for forms, so that each area can be cited the way a channel is. Each deep dive opens with its own functional overview, as the channel deep dives do, and there is no separate overview document: the table that compares the five areas is in [00](00-executive-summary.md). The numbers 29 to 33 in the table above and in every other document refer to the new files.
+
 ## Coverage by code area
 
 Counts of source files, excluding tests, mocks and vendored code. "Cited" is the number of files this package references. It understates what was read in `communications` and is a fair guide elsewhere: an area with few cited files was not read systematically, and a "not found" about it rests on keyword search only.
 
-| Area | Files | Cited in the first version | Cited on 17 December | Cited on 18 December |
-|---|---|---|---|---|
-| `communications/cmd/communications/` | 371 | 135 | 135 | 134 |
-| `communications/cmd/push-notifications/` | 40 | 19 | 19 | 19 |
-| `communications/cmd/communications-reports/` | 26 | 6 | 6 | 6 |
-| `communications/pkg/` | 106 | 10 | 10 | 10 |
-| `automations/executors/` | 131 | 14 | 24 | 24 |
-| `automations/triggers/` | 126 | 0 | 9 | 9 |
-| `automations/infrastructure/` | 146 | 2 | 15 | 15 |
-| `automations/interfaces/` | 86 | 4 | 14 | 14 |
-| `automations/workflows/` | 177 | 1 | 3 | 3 |
-| `automations/common/` | 131 | 1 | 2 | 2 |
-| `api/app/Glofox/Domain/Communications/` | 14 | 3 | 3 | 3 |
-| `api/app/Glofox/Domain/Transactional/` | 125 | 1 | 23 | 23 |
-| `api/app/Glofox/Domain/Notifications/` | 33 | 1 | 1 | 5 |
-| `api/app/Glofox/Domain/Webhooks/` | 5 | 0 | 0 | 5 |
-| `api/app/Glofox/Domain/Integrations/` | 46 | 0 | 0 | 2 |
-| `api/app/Glofox/Domain/Interactions/` | 29 | 0 | 0 | 0 |
-| `api/app/Glofox/Domain/Leads/` | 81 | 0 | 0 | 0 |
-| `horus/app/src/messages/` | 56 | 15 | 16 | 16 |
-| `gopkg/cmd/desk/` | 241 | 9 | 9 | 9 |
-| `gopkg/pkg/clients/sms/` | 24 | 6 | 6 | 6 |
-| `gopkg/cmd/electronic-agreements/` | 136 | 0 | 0 | 0 |
+| Area | Files | Cited in the first version | Cited on 17 December | Cited on 18 December | Cited after the second pass |
+|---|---|---|---|---|---|
+| `communications/cmd/communications/` | 371 | 135 | 135 | 134 | 138 |
+| `communications/cmd/push-notifications/` | 40 | 19 | 19 | 19 | 19 |
+| `communications/cmd/communications-reports/` | 26 | 6 | 6 | 6 | 6 |
+| `communications/pkg/` | 106 | 10 | 10 | 10 | 10 |
+| `automations/executors/` | 131 | 14 | 24 | 24 | 29 |
+| `automations/triggers/` | 126 | 0 | 9 | 9 | 11 |
+| `automations/infrastructure/` | 146 | 2 | 15 | 15 | 16 |
+| `automations/interfaces/` | 86 | 4 | 14 | 14 | 14 |
+| `automations/workflows/` | 177 | 1 | 3 | 3 | 4 |
+| `automations/common/` | 131 | 1 | 2 | 2 | 3 |
+| `api/app/Glofox/Domain/Communications/` | 14 | 3 | 3 | 3 | 3 |
+| `api/app/Glofox/Domain/Transactional/` | 125 | 1 | 23 | 23 | 26 |
+| `api/app/Glofox/Domain/Notifications/` | 33 | 1 | 1 | 5 | 7 |
+| `api/app/Glofox/Domain/Webhooks/` | 5 | 0 | 0 | 5 | 5 |
+| `api/app/Glofox/Domain/Integrations/` | 46 | 0 | 0 | 2 | 2 |
+| `api/app/Glofox/Domain/Interactions/` | 29 | 0 | 0 | 0 | 6 |
+| `api/app/Glofox/Domain/Leads/` | 81 | 0 | 0 | 0 | 9 |
+| `horus/app/src/messages/` | 56 | 15 | 16 | 16 | 16 |
+| `gopkg/cmd/desk/` | 241 | 9 | 9 | 9 | 12 |
+| `gopkg/pkg/clients/sms/` | 24 | 6 | 6 | 6 | 7 |
+| `gopkg/cmd/electronic-agreements/` | 136 | 0 | 0 | 0 | 6 |
 
-Areas added on 18 December 2026:
+Areas that the second pass of 18 December 2026 read for the first time:
 
 | Area | Files | Cited |
 |---|---|---|
-| `users/cmd/users/` | 197 | 19 |
-| `users/pkg/` | 90 | 0 |
-| `auth-v2/cmd/auth-v2/` | 35 | 6 |
-| `member-aggregate/cmd/member-aggregate/` | 26 | 7 |
-| `member-aggregate/cmd/audiences/` | 27 | 3 |
-| `glofox/packages/notifier-pusher/src/` | 260 | 27 |
-| `glofox/packages/auth/src/` | 139 | 4 |
-| `gf-app-infra/` (definition, variable and template files) | 75 | 10 |
-| `gf-cloudwatch-alarms/` | 23 | 7 |
-| `gf-routing-infra/` | 31 | 10 |
-| `gf-v3-infra/` | 32 | 3 |
-| `gymsales/app/` (Ruby files; another product) | 1,283 | 28 |
+| `api/app/Glofox/Domain/ElectronicAgreements/` | 52 | 7 |
+| `api/app/Glofox/Domain/Events/` (classes) | 88 | 4 |
+| `api/app/Glofox/Domain/Terms/` | 8 | 1 |
+| `api/app/Glofox/Domain/Recaptcha/` | 4 | 1 |
+| `gopkg/cmd/live-stream-installer/` | 8 | 2 |
+| `gopkg/cmd/webhooks/` | 4 | 1 |
 
-How to read the second table. The infrastructure repositories have few files, and each of the large ones was searched in full for the queue, topic, alarm and route names in this package, so their low counts understate the coverage. The application repositories are the opposite: `users`, `notifier-pusher`, the login package and above all `gymsales` were read along one path each, and a "not found" about the rest of them rests on keyword search only.
+Areas added on 18 December 2026:
 
-The areas still at or near zero are the next places to read: the Core API `Interactions` and `Leads` folders, the rest of its `Transactional`, `Notifications` and `Integrations` folders, the `automations` workflow and target-finder code, the agreements service in `gopkg`, the shared packages of `users`, and the runtimes of `notifier-pusher` that were not opened.
+| Area | Files | Cited on 18 December | Cited after the second pass |
+|---|---|---|---|
+| `users/cmd/users/` | 197 | 19 | 22 |
+| `users/pkg/` | 90 | 0 | 0 |
+| `auth-v2/cmd/auth-v2/` | 35 | 6 | 6 |
+| `member-aggregate/cmd/member-aggregate/` | 26 | 7 | 7 |
+| `member-aggregate/cmd/audiences/` | 27 | 3 | 3 |
+| `glofox/packages/notifier-pusher/src/` | 260 | 27 | 31 |
+| `glofox/packages/auth/src/` | 139 | 4 | 4 |
+| `gf-app-infra/` (definition, variable and template files) | 75 | 10 | 11 |
+| `gf-cloudwatch-alarms/` | 23 | 7 | 7 |
+| `gf-routing-infra/` | 31 | 10 | 10 |
+| `gf-v3-infra/` | 32 | 3 | 3 |
+| `gymsales/app/` (Ruby files; another product) | 1,283 | 28 | 28 |
+
+How to read the last table. The infrastructure repositories have few files, and each of the large ones was searched in full for the queue, topic, alarm and route names in this package, so their low counts understate the coverage. The application repositories are the opposite: `users`, `notifier-pusher`, the login package and above all `gymsales` were read along one path each, and a "not found" about the rest of them rests on keyword search only.
+
+The second pass moved four areas off zero: the Core API `Interactions` and `Leads` folders and its agreements folder, and the agreements service in `gopkg`. Each was read along the paths that reach a member, not as a whole. The areas that are still thin are the next places to read: the rest of those four, the rest of the Core API `Transactional`, `Notifications` and `Integrations` folders, the `automations` workflow and target-finder code, the shared packages of `users`, and the runtimes of `notifier-pusher` that were not opened.
 
 ## Known limits of this package
 
@@ -258,3 +302,6 @@ The areas still at or near zero are the next places to read: the Core API `Inter
 - A route in a route table, a container count in a deployment file and an alarm definition show what is configured. They do not show what is running or used.
 - `gymsales` belongs to another product. Only the path that a Glofox WhatsApp message takes through it was read.
 - The eight repositories added on 18 December are shallow clones at one commit each. History, branches and open changes were not looked at.
+- No front end was analysed. Every statement about a form, a chat view or an in-app screen describes what a server accepts or returns, not what a person sees.
+- Eight services or pages that carry part of the in-app, video and form flows are known by name only: the live class link service, task management, a sign-up service, a GoHighLevel integration, an external CRM integration, an integrators API, a backend named `tags` and the agreement viewer.
+- For the second pass, `gymsales` was not searched. Whether that product has chat, call or form features is outside this package.

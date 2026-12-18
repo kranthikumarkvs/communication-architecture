@@ -8,6 +8,8 @@ Every statement here is backed by a deep dive, and the deep dives carry the sour
 
 *Extended on 18 December 2026. Eight more Glofox repositories and the WhatsApp path of GymSales were read. This guide now includes what they showed: what a queue does with a failing command, how client calls are routed, who sends the older SMS path, who publishes the sign-in code email, how a campaign audience becomes a recipient list, and what happens to a WhatsApp message after Glofox hands it over. Additions are marked "18 Dec".*
 
+*Extended again on 18 December 2026, in a second pass: in-app, chat, voice, video and form-related communication. The short answers are in Q1 and in the first three questions of section 10; the detail is in the deep dives [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md).*
+
 ## Contents
 
 1. The short explanation
@@ -68,7 +70,11 @@ Around the sorting office stand a few more buildings, read on 18 December 2026. 
 | Automation rules that decide whether and when a message is requested | CONFIRMED: recipient lists, size limits, duplicate guards, quiet hours | [23](23-automations-send-decisions.md) |
 | Templates | CONFIRMED, as six separate mechanisms | [20](20-communication-templates-deep-dive.md) |
 | Content moderation, in-app announcements, email design editor | CONFIRMED as supporting features | [22](22-announcements-and-supporting-capabilities.md) |
-| Phone calls | NOT FOUND as a sending channel. "phone_call" exists only as a consent channel |  |
+| Phone calls | NOT FOUND as a sending channel. "phone_call" is a consent channel; staff can log a call on a lead; an automation can create a call task for staff (second pass, 18 Dec) | [31](31-voice-deep-dive.md) |
+| Chat (second pass, 18 Dec) | NOT FOUND as a channel. The staff conversation view is built from SMS and WhatsApp messages | [30](30-chat-deep-dive.md) |
+| Video (second pass, 18 Dec) | An online class sends a join link by email; the service behind the link was not provided. No video calls or hosting found | [32](32-video-deep-dive.md) |
+| Forms and documents (second pass, 18 Dec) | CONFIRMED: electronic agreements through a document provider with emails sent by Glofox, waivers and terms, registration questions, lead sources, a bot check, a cancellation-request email. No form builder or surveys found | [33](33-forms-deep-dive.md) |
+| In-app (second pass, 18 Dec) | CONFIRMED: the notification feed, announcements, and staff tasks created by automations | [29](29-in-app-deep-dive.md) |
 
 ### Q2. How are the repositories organised?
 
@@ -386,6 +392,7 @@ Each is a decision someone made, inferred from what the code does. Reasons are n
 20. `auth-v2/cmd/auth-v2/usecase/mfa/email_service.go:L30-L48`: the one publisher on the priority queue.
 21. `member-aggregate/cmd/member-aggregate/usecase/users_finder.go:L45-L75`: an audience becoming a query.
 22. `gymsales/app/workers/external_whatsapp_sender_worker.rb:L37-L113`: what happens to a WhatsApp message after Glofox hands it over. This path is relative to the separate `gymsales` clone.
+23. Added in the second pass of 18 December: `api/app/Glofox/Domain/Transactional/Events/Listeners/SendBookingConfirmation.php:L49-L58` for the online class link, and `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L258-L409` for agreements. They are walked through in [32](32-video-deep-dive.md) and [33](33-forms-deep-dive.md).
 
 Skip on first reading: `communications/vendor/` other than the contract library, generated mocks, Swagger output, and the `semantic-index` folders.
 
@@ -416,6 +423,15 @@ Short versions. Full step lists are in [13](13-observability-and-operations.md),
 ---
 
 ## 10. Frequently asked questions
+
+**Does Glofox have chat, voice or video? (added in the second pass of 18 December)**
+Not as channels. Staff can hold a two-way thread with a member, but every message in it is an SMS or a WhatsApp message. Staff can log a phone call, and an automation can create a "Call" task, but nothing dials. An online class sends the member a join link by email; what the link opens is a service whose code was not provided. See [30](30-chat-deep-dive.md), [31](31-voice-deep-dive.md) and [32](32-video-deep-dive.md).
+
+**What does a member receive when asked to sign a document? (added in the second pass of 18 December)**
+An email from Glofox with a link, and a second one after signing. The signing itself happens at a document provider, which is told not to send email of its own. `api/app/Glofox/Domain/Transactional/Events/Listeners/SendSignatureRequestMessage.php:L90-L119`, `gopkg/cmd/electronic-agreements/drivers/document/pandadoc/document.go:L287-L292`
+
+**Can an automation do something other than send a message? (added in the second pass of 18 December)**
+Yes: it can create a task for staff. The task goes to a task-management service that was not analysed. `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/task/TaskActionExecutor.java:L75-L100`
 
 **Is there one service that sends everything?**
 Mostly. `communications` sends SMS, email and WhatsApp and decides push eligibility. `push-notifications` talks to Apple and Google. Older paths in Horus and the Core API also exist.

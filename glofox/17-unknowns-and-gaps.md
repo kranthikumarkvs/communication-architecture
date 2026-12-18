@@ -6,6 +6,8 @@ Everything that could not be established from the analysed repositories. Each ga
 
 **Update, 18 December 2026.** Nine more repositories were analysed after the first version: `gf-app-infra`, `gf-cloudwatch-alarms`, `gf-v3-infra`, `gf-routing-infra`, `users`, `auth-v2`, `member-aggregate`, `glofox` (which contains `notifier-pusher`) and, for the WhatsApp path only, `gymsales`. The findings are in documents [24](24-messaging-infrastructure-and-alerting.md) to [28](28-gymsales-side-of-whatsapp.md). Four gaps are closed, ten are narrowed, five are unchanged, and four new ones were opened by what the new repositories showed. Section numbers are unchanged so that older links still work.
 
+**Second update, 18 December 2026.** A second pass that day checked in-app, chat, voice, video and form-related communication ([29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md)). It read the task action of `automations`, which narrows §15, widened §21 with five more services seen by name, and opened four gaps, §24 to §27. The count is now 27 gaps: 4 closed, 11 narrowed and 12 open.
+
 Status values: **CLOSED** means the question asked here is answered from code or definitions. **NARROWED** means part is answered and the rest is stated. **OPEN** means unchanged.
 
 ## Summary
@@ -26,28 +28,32 @@ Status values: **CLOSED** means the question asked here is answered from code or
 | 12 | Ownership and responsibilities | NARROWED | People and the split between engineering, support and onboarding | Medium |
 | 13 | Legacy paths still in use | NARROWED | Traffic per route | Medium |
 | 14 | Retention, erasure and policy | NARROWED, and wider | Retention of most stores; erasure across five more stores found since | High for compliance work |
-| 15 | Parts of `automations` not analysed | OPEN | Next-execution-date calculation, target finders, workflow validators | Medium |
+| 15 | Parts of `automations` not analysed | NARROWED (second pass) | Next-execution-date calculation, target finders, workflow validators. The task action is now read | Medium |
 | 16 | Other Twilio integrations and other products | NARROWED | Whether the six locations now known are the six mentioned in the meeting; other products | Medium |
 | 17 | Architecture documents outside the repositories | OPEN | The documents | Low; context only |
 | 18 | Provider behaviour that code cannot show | OPEN | Provider console settings | Medium |
 | 19 | The `member-aggregate` service | NARROWED | Freshness of its data; see §20 | Medium |
 | 20 | The data pipeline behind audiences | OPEN, new | How and how fast member changes reach the audience data | Medium. Decides who is considered for a campaign |
-| 21 | Services seen in infrastructure but not analysed | OPEN, new | `php-parity`, `bulk-updates`, the consumer of consent events for CRM integrations | Medium |
+| 21 | Services seen in infrastructure but not analysed | OPEN, new, and wider | `php-parity`, `bulk-updates`, the consumer of consent events for CRM integrations. Added in the second pass: a sign-up service, a GoHighLevel integration, the rest of the external CRM integration, an integrators API | Medium |
 | 22 | The topic archive | OPEN, new | What the receiving endpoint stores and for how long | High for compliance work |
 | 23 | Shared Terraform modules | OPEN, new | Who may publish to the command topics; alarm evaluation periods | Low to medium |
+| 24 | The live class link service | OPEN, new (second pass) | What a member reaches through the join link of an online class, and how the link is checked | Medium. Decides whether video is in scope at all |
+| 25 | The task-management service | OPEN, new (second pass) | Who sees a task that an automation creates, and whether anyone is notified | Low to medium |
+| 26 | What stands behind an agreement link | OPEN, new (second pass) | The signing page, what the document provider stores, and what protects a link that carries no token | Medium; high for a security review |
+| 27 | Who asks for a cancellation-request email | OPEN, new (second pass) | The publisher of the two commands, and the form on which a member writes the reason | Medium. A member-facing flow with legal weight in some countries |
 
 ### Gap categories and where they are covered
 
 | Category | Sections |
 |---|---|
-| Missing repositories | §7, §16, §20, §21, §23 |
-| Unresolved service dependencies | §2, §4, §21 |
+| Missing repositories | §7, §16, §20, §21, §23, §24, §25, §26 |
+| Unresolved service dependencies | §2, §4, §21, §24, §25, §27 |
 | Unavailable configurations | §8, §10, §23 |
-| External systems not represented in code | §5, §17, §18, §22 |
+| External systems not represented in code | §5, §17, §18, §22, §26 |
 | Unverified provider behaviour | §5, §18 |
 | Unclear tenant-specific behaviour | §8, §13 |
 | Missing operational visibility | §9, §11 |
-| Incomplete workflow traces | §2, §13, §15, and the table at the end |
+| Incomplete workflow traces | §2, §13, §15, §27, and the table at the end |
 | Questions requiring engineering confirmation | Every section ends with one |
 
 ---
@@ -58,7 +64,7 @@ Status values: **CLOSED** means the question asked here is answered from code or
 |---|---|
 | Status | **CLOSED** on 18 December 2026 |
 | What was unknown | What `notifier-pusher` does with the events it consumes, which channels it sends on, and whether it calls providers itself. |
-| What was found | It forwards events to outside systems: partner webhooks, a mailing-list provider, a customer-messaging provider, GymSales, and Twilio Notify for the Horus SMS path. It sends no email and no push. It does not produce booking confirmations or reminders; those start in the Core API. It consumes the push event only to forward it to partners. Full description in [26](26-notifier-pusher-and-horus-sms.md). |
+| What was found | It forwards events to outside systems: partner webhooks, a mailing-list provider, a support tool for studio staff, GymSales, and Twilio Notify for the Horus SMS path. It sends no email and no push. It does not produce booking confirmations or reminders; those start in the Core API. It consumes the push event only to forward it to partners. Full description in [26](26-notifier-pusher-and-horus-sms.md). |
 | Evidence | `glofox/packages/notifier-pusher/src/services.ts:L102-L111`, `glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L59-L72`, `glofox/packages/notifier-pusher/src/Domain/Handler/DependencyInjection.ts:L820-L833`. |
 | What remains | The contents of the partner list at run time (§8) and whether the SMS runtime still carries traffic (§2). |
 | Who could clarify | `@glofoxinc/platform` per `glofox/.github/CODEOWNERS:L7`. |
@@ -224,8 +230,8 @@ Status values: **CLOSED** means the question asked here is answered from code or
 
 | Question | Answer |
 |---|---|
-| Status | **OPEN** |
-| What is unknown | How a trigger's next execution date is calculated, the individual target finders, workflow creation and its validators, the task action, and the template editor in detail. Scheduling, quiet hours, recipient limits, duplicate guards, campaigns and enterprise campaigns were read on 17 December 2026 and are described in [23](23-automations-send-decisions.md). |
+| Status | **NARROWED** in the second pass of 18 December 2026. It was OPEN |
+| What is unknown | How a trigger's next execution date is calculated, the individual target finders, workflow creation and its validators, and the template editor in detail. The task action was read in the second pass: it creates a task for staff in a task-management service and sends nothing ([29](29-in-app-deep-dive.md), section B.4; what that service does is gap §25). Scheduling, quiet hours, recipient limits, duplicate guards, campaigns and enterprise campaigns were read on 17 December 2026 and are described in [23](23-automations-send-decisions.md). |
 | Why it matters | It decides when and how often messages are requested. The first version of this package read `automations` only as far as the messaging boundary, because the IPS scope statement leaves business triggers with each product, and then stated that no quiet hours existed. That statement was wrong; see the corrections list in the [README](README.md). |
 | Evidence found | Executors, consent pre-check and publisher: see [02](02-overall-architecture.md) and the channel deep dives. Triggers, campaigns, audiences, limits and guards: see [23](23-automations-send-decisions.md). Module layout: `automations/settings.gradle:L1-L14`. The deployed queue definitions are now known: [24](24-messaging-infrastructure-and-alerting.md), section E.1. The repository is deployed as three services: the main one and two schedulers (`automations/.circleci/deployment-config/trigger-scheduler/platform.tfvars:L1-L3`). |
 | Evidence missing | Nothing is missing from the repository. |
@@ -303,12 +309,12 @@ Status values: **CLOSED** means the question asked here is answered from code or
 | Question | Answer |
 |---|---|
 | Status | **OPEN** |
-| What is unknown | What three services do with communication data. `php-parity` receives, in the test route table, the register path and a notifications path. `bulk-updates` has queues for email templates and workflows and commands for campaigns. A consumer of `CONSENT_UPDATED` for CRM integrations exists as a queue. |
+| What is unknown | What three services do with communication data. `php-parity` receives, in the test route table, the register path and a notifications path. `bulk-updates` has queues for email templates and workflows and commands for campaigns. A consumer of `CONSENT_UPDATED` for CRM integrations exists as a queue. Added in the second pass of 18 December: a sign-up service with a public prefix; a GoHighLevel integration with five production routes, a topic and a queue; three more queues, a public prefix and one alarm for the external CRM integration, and an event in the contract library for a user created in a third-party system, with consent; an integrators API with a public prefix. |
 | Why it matters | Each could be another writer of templates, another trigger of messages or another recipient of consent data. |
-| Evidence found | `php-parity`: `gf-app-infra/variables.tf:L1325`, `gf-routing-infra/configs/routes/apigw-routing-non-plat.tfvars:L596-L599`. `bulk-updates`: `gf-app-infra/variables.tf:L1289`, queue alarms for email templates and workflows that report to the automations topic (`gf-cloudwatch-alarms/modules.tf:L928-L967`), and campaign commands in the contract library (`communications/vendor/github.com/glofoxinc/message-libs-go/publisher/bulk_updates_create_campaigns_bulk_update.go:L1-L20`). Consent queue: `gf-app-infra/modules.tf:L2414-L2427`. |
+| Evidence found | `php-parity`: `gf-app-infra/variables.tf:L1325`, `gf-routing-infra/configs/routes/apigw-routing-non-plat.tfvars:L596-L599`. `bulk-updates`: `gf-app-infra/variables.tf:L1289`, queue alarms for email templates and workflows that report to the automations topic (`gf-cloudwatch-alarms/modules.tf:L928-L967`), and campaign commands in the contract library (`communications/vendor/github.com/glofoxinc/message-libs-go/publisher/bulk_updates_create_campaigns_bulk_update.go:L1-L20`). Consent queue: `gf-app-infra/modules.tf:L2414-L2427`. Second pass: `gf-v3-infra/modules/http-api-gateway/main.tf:L205-L218`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1355-L1374`, `gf-app-infra/modules.tf:L3257-L3276`, `gf-app-infra/modules.tf:L2374-L2446`, `gf-cloudwatch-alarms/modules.tf:L2216-L2230`, `communications/vendor/github.com/glofoxinc/message-libs-go/messages/crmintegrations/crmIntegrationUserCreatedV1.go:L9-L49`, `gf-v3-infra/modules/http-api-gateway/main.tf:L862-L867`. See [33](33-forms-deep-dive.md), section B.7. |
 | Evidence missing | The source of all three. |
 | Who could clarify | The names of the alarm topics suggest squads, but no `CODEOWNERS` evidence was read for these services. Not identified. |
-| Question to ask | "What does bulk-updates change in email templates and campaigns, and does php-parity send or trigger any message?" |
+| Question to ask | "What does bulk-updates change in email templates and campaigns, and does php-parity send or trigger any message?" Second pass: "Do sign-up or lead forms post to the sign-up service, and do the GoHighLevel and external CRM integrations create leads, consent or messages in Glofox?" |
 
 ## §22 The topic archive
 
@@ -338,6 +344,62 @@ Status values: **CLOSED** means the question asked here is answered from code or
 | Who could clarify | The infrastructure owners. Not identified. |
 | Question to ask | "Can the topic and alarm modules be shared, or can someone state the topic policy and the default alarm period?" |
 
+## §24 The live class link service
+
+*Added in the second pass of 18 December 2026.*
+
+| Question | Answer |
+|---|---|
+| Status | **OPEN** |
+| What is unknown | What a member reaches after opening the join link of an online class: a page, a redirect to a stream held elsewhere, or a hosted stream. How the token in the link is checked, whether a link can be reused or shared, and what is logged. |
+| Why it matters | It is the only video capability found, and everything a member experiences of it is in this service. The token is a hash that never changes. |
+| Evidence found | Topic, queue, function, gateway with a signature check and a domain: `gf-app-infra/modules.tf:L881-L946`. The code that builds the link is at `api/app/Glofox/Domain/Events/Generators/OnlineEventUrlGenerator.php:L29-L51`. No alarm for the queue or the function was found. See [32](32-video-deep-dive.md), section B.2. |
+| Evidence missing | The source of the service. |
+| Who could clarify | `@glofoxinc/bookings` owns the Core API folders for classes and rooms (`api/CODEOWNERS:L85`, `api/CODEOWNERS:L88`). The owner of the service itself is not identified. |
+| Question to ask | "Where is the live class link service, does Glofox host any stream, and how long is a join link valid?" |
+
+## §25 The task-management service
+
+*Added in the second pass of 18 December 2026.*
+
+| Question | Answer |
+|---|---|
+| Status | **OPEN** |
+| What is unknown | What happens to a task after `automations` creates it: who sees it, whether staff get a notification on any channel, how it is closed, and whether a task can trigger a message. |
+| Why it matters | A task is the product's way of asking staff to call or write to a member. If it notifies staff, that is one more sender. |
+| Evidence found | The call from `automations`: `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiTaskManagementClient.java:L50-L72`. A public prefix: `gf-v3-infra/modules/http-api-gateway/main.tf:L640-L653`. Two events in the contract library that name the service: `communications/vendor/github.com/glofoxinc/message-libs-go/messages/taskmanagement/memberJourneyAddedV1.go:L84-L86`. See [29](29-in-app-deep-dive.md), section B.4. |
+| Evidence missing | The source of the service, and of the backend named `tags`. |
+| Who could clarify | Not identified. |
+| Question to ask | "Does task management notify staff when a task is created or due, and on which channel?" |
+
+## §26 What stands behind an agreement link
+
+*Added in the second pass of 18 December 2026.*
+
+| Question | Answer |
+|---|---|
+| Status | **OPEN** |
+| What is unknown | The agreement viewer that the Core API redirects to, what the document provider's page asks of the visitor, what the provider stores and for how long, and its account settings. |
+| Why it matters | The link in a signature email names the member, the location and the document and carries no token, and the route behind it is public. Whether that is enough to see or sign a member's agreement depends on pages that were not available. |
+| Evidence found | `api/app/Glofox/Domain/ElectronicAgreements/Services/AgreementRedirectUrlGenerator.php:L23-L44`, `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L365-L409`, `api/app/Glofox/Http/Requests/Middlewares/AllowPublicRoutes.php:L46-L48`. See [33](33-forms-deep-dive.md), sections B.1 and F. |
+| Evidence missing | The viewer's source; the provider's configuration. Nothing was called or tested. |
+| Who could clarify | `@glofoxinc/agreements` per `api/CODEOWNERS:L84`. |
+| Question to ask | "What does a visitor need, besides the link, to view or sign an agreement?" |
+
+## §27 Who asks for a cancellation-request email
+
+*Added in the second pass of 18 December 2026.*
+
+| Question | Answer |
+|---|---|
+| Status | **OPEN** |
+| What is unknown | Which service publishes the two cancellation-request commands, where the member fills in the reason, and whether the studio is told in any way other than a copy of the member's email. |
+| Why it matters | The request is a member-facing flow whose only visible outcome is one email. In some countries the way a cancellation is acknowledged is regulated; whether this flow meets such rules is a legal question that code cannot answer. |
+| Evidence found | The queue filter and the handler: `gf-app-infra/modules.tf:L1596-L1609`, `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/RouteInstantActionEventCommandHandler.java:L109-L134`. A search for the command names found them only in `automations` and in the queue definition. See [33](33-forms-deep-dive.md), section B.6. |
+| Evidence missing | The publisher. |
+| Who could clarify | `@glofoxinc/connect` for the consumer, per `automations/.github/CODEOWNERS:L1`. The publisher's owner is not identified. |
+| Question to ask | "Which service sends the cancellation-request commands, and how is the studio expected to act on a request?" |
+
 ---
 
 ## Sections of this package that are incomplete
@@ -346,7 +408,7 @@ Status values: **CLOSED** means the question asked here is answered from code or
 |---|---|---|
 | [03](03-sms-deep-dive.md) | Which of the two SMS paths the dashboard uses | §2, §7 |
 | [04](04-email-deep-dive.md), section C.7 | Core API notification tasks and time-based triggers are listed but not traced | §13 |
-| [05](05-push-notifications-deep-dive.md), section C.4 | The Core API send-to-devices action is routed to `php-parity` in production, so which code serves it is unknown. The Core API feed and device routes were not compared with the newer ones | §13, §21 |
+| [05](05-push-notifications-deep-dive.md), section C.4 | The Core API send-to-devices action is routed to `php-parity` in production, so which code serves it is unknown. The Core API feed route was read in the second pass of 18 December ([29](29-in-app-deep-dive.md), section B.1); its device routes were not compared with the newer ones | §13, §21 |
 | [06](06-whatsapp-deep-dive.md), [28](28-gymsales-side-of-whatsapp.md) | Provider-side settings; whether delivery statuses reach Glofox | §5, §18 |
 | [10](10-tenant-configuration.md) | Flag values, schema contents, allowances, partner subscriptions | §8 |
 | [14](14-security-and-compliance.md) | Encryption at rest for MongoDB; who may publish commands; what the archive keeps | §10, §22, §23 |
@@ -354,5 +416,8 @@ Status values: **CLOSED** means the question asked here is answered from code or
 | [23](23-automations-send-decisions.md) | Next-execution-date calculation and the target finders | §15 |
 | [24](24-messaging-infrastructure-and-alerting.md) | Alarm evaluation periods; topic policies | §23 |
 | [25](25-gateway-routing-and-exposure.md) | Client behaviour; the `php-parity` backend | §7, §21 |
-| [26](26-notifier-pusher-and-horus-sms.md) | The Intercom runtime, a booking-partner runtime and two brand runtimes were not read; what publishes the "sync users" action is not found | §8 |
+| [26](26-notifier-pusher-and-horus-sms.md) | A booking-partner runtime, apart from one task, and two brand runtimes were not read; what publishes the "sync users" action is not found. The Intercom runtime was read in the second pass of 18 December | §8 |
 | [27](27-users-auth-and-audience-services.md) | Freshness of audience data; whether the `users` registration route serves production | §4, §20 |
+| [29](29-in-app-deep-dive.md) | What happens to a staff task; which feed route each app version calls | §7, §25 |
+| [32](32-video-deep-dive.md) | Everything after a join link is opened | §24 |
+| [33](33-forms-deep-dive.md) | The signing page; the publisher of cancellation requests; the forms themselves, which are in front ends | §7, §26, §27 |

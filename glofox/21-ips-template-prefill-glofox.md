@@ -189,6 +189,28 @@ Sections 15 and 16 of the template ask for the team's wishes and pain points. Th
 
 ---
 
+## Outside the six features of the template
+
+*Added in the second pass of 18 December 2026.* The template has six features: SMS, email, push notifications, WhatsApp, communication templates and consent management. Glofox was also checked for in-app, chat, voice, video and form-related communication. None of these is a seventh channel in the analysed code. Each either rides on one of the six features or sends nothing. The table says where each would show up if the team fills in the template. *(code)* throughout; detail in the deep dives [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md).
+
+| Area | What Glofox has | Template feature it touches | Deep dive |
+|---|---|---|---|
+| In-app feed | A list of the notifications sent to a member, served by two implementations | Push notifications: a feed entry is written when a push is sent | [29](29-in-app-deep-dive.md), section B.1 |
+| In-app announcements | News items the app asks for; nothing is sent | None. See [22](22-announcements-and-supporting-capabilities.md) | [29](29-in-app-deep-dive.md), section B.2 |
+| Staff tasks | An automation can create a task for staff in place of a message | None: nothing reaches a member | [29](29-in-app-deep-dive.md), section B.4 |
+| Chat | A staff conversation view built from SMS and WhatsApp messages. No live chat, widget or chatbot | SMS and WhatsApp | [30](30-chat-deep-dive.md) |
+| Support tools | Staff and location records are copied to two vendors' tools for Glofox's own support of studios | None. A data-sharing fact, not a channel | [30](30-chat-deep-dive.md), section B.2 |
+| Voice | Staff log calls; an automation can create a call task; nothing dials | Consent management only: "phone call" is a consent channel that nothing reads | [31](31-voice-deep-dive.md) |
+| Video | An online class sends a join link in the booking confirmation | Email and communication templates | [32](32-video-deep-dive.md) |
+| Electronic agreements | Signature request and signed confirmation, sent by Glofox; signing at a document provider | Email and communication templates. The provider is not a messaging provider | [33](33-forms-deep-dive.md), section B.1 |
+| Waivers and terms | Texts a member accepts, one of them for SMS marketing | Consent management: it is the wording shown at capture | [33](33-forms-deep-dive.md), section B.2 |
+| Registration and lead forms | Fields, a location's own questions, lead sources, a bot check | Consent management: where consent is first given | [33](33-forms-deep-dive.md), sections B.3 to B.5 |
+| Cancellation request | One fixed email to the member with the location in copy | Email and communication templates | [33](33-forms-deep-dive.md), section B.6 |
+
+**Team input needed.** Whether any of these should be in scope for a shared platform is a product decision. Two questions for the team follow from the code: is a studio expected to be told about a cancellation request in any way other than a copy of the member's email, and which system should own the wording a member accepts when giving SMS consent?
+
+---
+
 ## What the team still has to supply
 
 | Template area | Needed from the team |

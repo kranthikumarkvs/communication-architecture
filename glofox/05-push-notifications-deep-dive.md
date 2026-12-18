@@ -179,6 +179,8 @@ No gateway route for `status_range` exists in either gateway repository (keyword
 
 The feed collection has a 14-day TTL, stated in a code comment; the index itself is not created in this repository: `communications/cmd/push-notifications/interfaces/push_notifications_repository.go:L44-L46`.
 
+**The Core API also serves the feed (second pass of 18 December 2026).** The Core API has its own implementation of the member's list, on a route for versions 2.1 and 2.2 and on an older route: `api/app/Config/routes/2.1/notifications.php:L5-L16`, `api/app/Glofox/Domain/Notifications/Http/NotificationsController.php:L46-L92`, `api/app/Config/routes.php:L382-L391`. It returns notifications addressed to the member or broadcast to the location, newest first, and leaves out marketing ones unless the member has opted in for marketing. The production route table sends the older path and a version 2.0 path to the Core API, and the version 3 path to `push-notifications` (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L279-L282`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L470-L473`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1397-L1404`). Neither implementation keeps a read state for a feed entry. See [29](29-in-app-deep-dive.md), section B.1.
+
 ## D. Sequence diagrams
 
 ### D.1 Automation push

@@ -4,6 +4,8 @@ Capabilities found while tracing the four channels that are not channels themsel
 
 **Update of 18 December 2026.** Three statements in this document changed after the added repositories were read. Twilio Notify **is** a sending path: `notifier-pusher` uses it for the older SMS path. The mailing-list integration has been traced. The attachment bucket does have an expiry rule. The affected rows are corrected below and marked.
 
+**Second pass of 18 December 2026.** In-app, chat, voice, video and form-related communication were checked. Three rows below gained detail: the video rule for announcements, conversations as the nearest thing to chat, and phone calls. The full account is in [30](30-chat-deep-dive.md) for chat, [31](31-voice-deep-dive.md) for voice and [32](32-video-deep-dive.md) for video.
+
 | Capability | What it is | Provider | Section |
 |---|---|---|---|
 | In-app announcements | News items a location shows its members inside the app | None | 1 |
@@ -11,7 +13,7 @@ Capabilities found while tracing the four channels that are not channels themsel
 | Email attachment upload | Temporary storage for files attached to email | S3 | 3 |
 | Email design editor sign-in | Session for the embedded visual editor | BeeFree | 4 |
 | Conversations and unread counts | Two-way views over SMS and WhatsApp | Twilio, GymSales | 5 |
-| Phone calls | A consent channel only; nothing places calls | None | 6 |
+| Phone calls | A consent channel; staff can log a call on a lead and an automation can create a call task; nothing places calls | None | 6 |
 | Mailing-list link | A two-way link with a mailing-list provider, in `notifier-pusher` and the Core API (traced 18 Dec) | Mailchimp | 6 |
 
 ---
@@ -84,6 +86,7 @@ sequenceDiagram
 - The routes reproduce Core API paths and response shapes so clients did not have to change. A code comment on the list function says so: `communications/cmd/communications/internal/usecases/announcements/list_branch_announcements.go:L22-L23`.
 - The collection is the monolith's own. `communications` reads and writes it directly.
 - Added 18 December: the production route table sends the announcement paths to `communications` (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L249-L252`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L731-L734`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L968-L975`). Of the capabilities in this repository that reproduce Core API paths, this is the one whose production traffic has moved; message templates and consent paths still go to the Core API ([25](25-gateway-routing-and-exposure.md), section D).
+- Added in the second pass of 18 December: an announcement of type video must carry a video address, and the address must be a YouTube one (`communications/cmd/communications/internal/usecases/announcements/validation/upsert/rules.go:L12-L21`). The address is stored; nothing is uploaded, converted or played by Glofox code.
 - A `wordpress_id` field and a dead route for a WordPress import remain from an older integration: `communications/cmd/communications/internal/model/announcement.go:L91`, `communications/cmd/communications/internal/usecases/announcements/apihandler.go:L138`.
 
 ### Not found
@@ -122,10 +125,12 @@ Moderation is not part of the send paths in `communications`. A command that rea
 
 Unread tracking is behind two feature flags, one per channel (`communications/pkg/flag/interfaces/flags.go:L11-L12`). Details are in [03](03-sms-deep-dive.md) and [06](06-whatsapp-deep-dive.md).
 
+Added in the second pass of 18 December: this view is the nearest thing to chat in the analysed code. Every message in it is an SMS or a WhatsApp message. No live chat, chat widget, chat between members or chatbot was found ([30](30-chat-deep-dive.md)).
+
 ## 6. Present by name only
 
 | Item | Finding |
 |---|---|
-| Phone calls | `phone_call` is a consent channel (`communications/cmd/communications/internal/model/consent_schema.go:L12-L17`). No code places or tracks calls. NOT FOUND in the analysed repositories |
+| Phone calls (extended in the second pass of 18 Dec) | `phone_call` is a consent channel (`communications/cmd/communications/internal/model/consent_schema.go:L12-L17`). Staff can record a call on a lead as one of two interaction types (`api/app/Glofox/Domain/Interactions/InteractionIdentifier.php:L17-L31`), and an automation can create a task of type Call for staff (`automations/triggers/src/main/java/com/glofox/automations/triggers/domain/entities/configurations/actions/TaskType.java:L8-L16`). No code places, receives, records or measures a call. NOT FOUND in the analysed repositories. See [31](31-voice-deep-dive.md) |
 | Mailing-list link (corrected 18 Dec) | Traced. `notifier-pusher` writes members to the list and registers a webhook at the provider; the Core API receives subscribe and unsubscribe events on that webhook and sets email consent (`api/app/Config/routes/2.2/webhooks.php:L3-L12`, `api/app/Glofox/Domain/Webhooks/Http/WebhooksController.php:L24-L77`). No email is sent through the provider by any analysed code. See [26](26-notifier-pusher-and-horus-sms.md), section E. CONFIRMED |
 | Twilio Notify (corrected 18 Dec) | Notify services can be created during SMS provisioning behind a flag (`communications/pkg/flag/interfaces/flags.go:L13`). The first version said no code sends through them. That was true of the five repositories read then and is not true of the platform: the Twilio runtime of `notifier-pusher` sends the SMS of the older Horus path through a Notify service (`glofox/packages/notifier-pusher/src/Domain/Task/TwilioSendMessages.ts:L59-L72`). See [26](26-notifier-pusher-and-horus-sms.md), section D. CONFIRMED as a sending path |

@@ -10,6 +10,8 @@ Confidence for this document: CONFIRMED unless a row says otherwise.
 
 **Update, 18 December 2026.** Nine more repositories were read: infrastructure, gateways, `notifier-pusher`, `users`, `auth-v2`, `member-aggregate` and the WhatsApp path of `gymsales`. They answer the exposure question that the first version left open (section 1.1) and add observations A7 to A9, W8, S13 to S15 and P13 to P18. Every addition is marked with its date or its number.
 
+**Second update, 18 December 2026.** A second pass read the agreement, online class, registration and support-tool paths ([30](30-chat-deep-dive.md), [32](32-video-deep-dive.md) and [33](33-forms-deep-dive.md)). It adds observations A10 to A12, W10 and S18, and four rows to section 4.2. As everywhere in this document, they are readings of code for the owners to assess. Nothing was called or tested.
+
 ## 1. Authentication and authorisation of APIs
 
 | Surface | Mechanism | Evidence |
@@ -41,6 +43,14 @@ Confidence for this document: CONFIRMED unless a row says otherwise.
 | A9 | The internal routes accept one key (A3), so every caller must hold the same value. Two more callers were found: `users`, whose deployment reads the key from a secret path labelled as shared, and `notifier-pusher` | `users/.circleci/deployment-config/users/platform.tfvars:L113`, `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L89-L90` |
 
 A7 to A9 were added on 18 December 2026.
+
+| # | Observation | Evidence |
+|---|---|---|
+| A10 | The link in an agreement signature email names the member, the location and the document, and carries no token or signature. The Core API route behind it is on the public list and its request class reads nothing but those values. It redirects to an agreement viewer or to the document provider's page for that member's agreement. What those pages ask of the visitor was not visible | `api/app/Glofox/Domain/ElectronicAgreements/Services/AgreementRedirectUrlGenerator.php:L31-L38`, `api/app/Glofox/Domain/ElectronicAgreements/Http/RedirectToAgreementRequest.php:L10-L33`, `api/app/Config/routes/2.2/electronic_agreements.php:L103-L113`, `api/app/Glofox/Http/Requests/Middlewares/AllowPublicRoutes.php:L46-L48` |
+| A11 | The join link of an online class is protected by a SHA-256 hash of the class identifier, the member identifier and one shared secret. The hash has no expiry and no random part, so the same link is produced every time and stays valid as long as the receiving service accepts it. That service was not provided. The same formula is written in four places, in the Core API and in the booking service for partners, so both hold the secret | `api/app/Glofox/Domain/Events/Generators/OnlineEventUrlGenerator.php:L46-L51`, `api/app/Glofox/Domain/Events/Providers/EventsServiceProvider.php:L57-L61`, `glofox/packages/booking-api/src/Domain/UseCase/CreateIntegrationBooking.ts:L210-L216` |
+| A12 | The bot check for forms is a separate public route. The registration and lead routes do not ask for its result, so it stops only a client that chooses to call it. PARTIALLY VERIFIED: the front ends were not analysed | `api/app/Config/routes/2.0/recaptcha.php:L5-L15`, `api/app/Glofox/Domain/Recaptcha/Http/RecaptchaVerificationController.php:L23-L32` |
+
+A10 to A12 were added in the second pass of 18 December 2026. See section F of [32](32-video-deep-dive.md) and of [33](33-forms-deep-dive.md).
 
 ### 1.1 What the gateways expose
 
@@ -85,6 +95,7 @@ These are readings of definitions. No request was sent to confirm them.
 | W9 | The mailing-list webhook falls back to a shared secret in the URL for any list that has no stored signing secret, and `notifier-pusher` still registers the address with that secret unless a feature flag is on for the location. A request that passes switches email consent on or off for every member matched by email address on that list (added 18 December 2026; not tested) | `api/app/Glofox/Domain/Webhooks/Http/Requests/MailchimpWebhookRequest.php:L51-L62`, `glofox/packages/notifier-pusher/src/Domain/Task/MailchimpWebhookCreate.ts:L97-L109`, `api/app/Glofox/Domain/Webhooks/Http/WebhooksController.php:L41-L74` |
 | W7 | A `GET` on the `automations` unsubscribe link changes consent immediately | `automations/interfaces/web/src/main/java/com/glofox/automations/interfaces/web/controllers/UnsubscribeController.java:L14-L35` |
 | W8 | On the WhatsApp path, GymSales accepts Twilio callbacks without validating the provider's signature. An inbound message is read again from Twilio before it is stored, which limits forgery there. A status callback is applied as received, and a status can be forwarded to Glofox (added 18 December 2026; not tested) | `gymsales/app/services/external_whatsapp_callback.rb:L20-L27`, `gymsales/app/workers/external_whatsapp/twilio_post_processing_worker.rb:L16-L32`, `gymsales/app/workers/external_incoming_whatsapp_worker.rb:L51-L57` |
+| W10 (second pass, 18 Dec) | The webhook listener in `gopkg` accepts a call for any integration name and publishes it as an event without checking it. Each consumer must verify for itself. The agreements service verifies the document provider's signature; it also keeps an older direct route for the provider, marked as deprecated | `gopkg/cmd/webhooks/usecases/listener.go:L62-L97`, `gopkg/cmd/electronic-agreements/usecases/events/pandadoc/event_handler.go:L120-L126`, `gopkg/cmd/electronic-agreements/usecases/events/pandadoc/event_handler.go:L253-L258` |
 
 ## 3. Secrets and sensitive constants
 
@@ -119,6 +130,7 @@ Account identifiers are not credentials, but they should be treated as internal 
 | S12 | The password and salt that protect personal data in SendGrid custom arguments are shared between `automations` and `communications-reports` | `communications/cmd/communications-reports/internal/usecases/webhook/cipher.go:L23-L28`, `automations/src/main/resources/application.properties:L163-L164` |
 | S16 | A location's mailing-list API key is stored on the location record in the Core database and read by `notifier-pusher` (added 18 December 2026) | `glofox/packages/notifier-pusher/src/Domain/Task/MailchimpUserCreate.ts:L62-L67` |
 | S17 | A sign-in code or a password-reset link with its token is part of an email command. In production the command topic is archived to an endpoint whose retention is unknown (added 18 December 2026; PARTIALLY VERIFIED, see [24](24-messaging-infrastructure-and-alerting.md), section F) | `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L97`, `users/cmd/users/internal/notifications/internal/mapper/password_reset.go:L23-L27`, `gf-app-infra/modules.tf:L2364-L2372` |
+| S18 (second pass, 18 Dec) | A debug log line in the booking service for partners writes the text that is hashed for an online class link: the class, the member and the shared secret. The production deployment file sets the log level to info and the development one to debug, so by those files the line is written in development only. Whether the environments share one secret was not visible | `glofox/packages/booking-api/src/API/Controller/GympassWebhookController.ts:L269`, `glofox/.circleci/deployment-config/booking-api/platform.tfvars:L19`, `glofox/.circleci/deployment-config/booking-api/development.tfvars:L19` |
 
 ## 4. Personal data
 
@@ -165,6 +177,10 @@ Logs and traces usually have wider access and longer retention than databases. T
 | GymSales member sync (added 18 December 2026) | The whole member record, for locations whose namespace has a GymSales partner entry | `glofox/packages/notifier-pusher/src/Domain/Task/GymSalesUserNotify.ts:L99-L108` |
 | Partner webhooks (added 18 December 2026) | Whatever event types a partner subscribed to, which can include consent changes and push events | `glofox/packages/notifier-pusher/src/Domain/Task/TriageV2GenericWebhookForwarder.ts:L244-L264` |
 | The topic-archive endpoint (added 18 December 2026) | Every message on 45 topics in production, command topics included | `gf-app-infra/modules.tf:L450-L462`, `gf-app-infra/configs/platform.tfvars:L112` |
+| A document signing provider (second pass, 18 December 2026) | The member's first name, last name and email address, with the agreement | `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L290-L304`, `gopkg/cmd/electronic-agreements/drivers/document/pandadoc/document.go:L287-L296` |
+| A support tool for studio staff (second pass, 18 December 2026) | **Staff**, not members: email, phone, name, role; and the location's name, website, city and country | `glofox/packages/notifier-pusher/src/Domain/Task/IntercomUserCreate.ts:L64-L82`, `glofox/packages/notifier-pusher/src/Domain/Task/IntercomUserCreate.ts:L101-L112` |
+| A helpdesk for studios (second pass, 18 December 2026) | The location as an organisation and its administrators as users, in the production environment | `api/app/Glofox/Domain/Clients/Legacy/LegacyCreateClientHandler.php:L453-L459`, `api/app/Controller/UsersController.php:L2388-L2394` |
+| A booking partner (second pass, 18 December 2026) | The member's join link for an online class, when the booking came through that partner | `glofox/packages/notifier-pusher/src/Domain/Task/GympassBookingConfirm.ts:L69-L79` |
 
 ### 4.3 At rest
 
@@ -200,6 +216,10 @@ Listed so they can be mapped to requirements. Presence is not proof of adequacy.
 | A consent notice before the first WhatsApp message to a new recipient (added 18 December 2026) | GymSales | `gymsales/app/models/external_whatsapp.rb:L135-L172` |
 | Web ACL on the front door, and an origin check on the routing gateways (added 18 December 2026) | Infrastructure | `gf-app-infra/modules/frontend-s3/main.tf:L67`, `gf-routing-infra/modules/http-apigw/main.tf:L98-L108` |
 | Seven-day expiry of stored email attachments (added 18 December 2026) | Infrastructure | `gf-app-infra/modules.tf:L2710-L2718` |
+| Signature check on document provider webhooks before an agreement is changed (second pass, 18 December 2026) | Agreements service in `gopkg` | `gopkg/cmd/electronic-agreements/usecases/events/pandadoc/event_handler.go:L120-L126` |
+| Signature check on the topic message that reports an agreement's new state (second pass, 18 December 2026) | `api` | `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L326-L338` |
+| The document provider is told not to email members, so agreement emails come from one sender (second pass, 18 December 2026) | Agreements service in `gopkg` | `gopkg/cmd/electronic-agreements/drivers/document/pandadoc/document.go:L287-L292`, `gopkg/infra/configs/plat.json:L34` |
+| Marketing entries are left out of the in-app feed for a member who has not opted in (second pass, 18 December 2026) | `api` | `api/app/Glofox/Domain/Notifications/Http/NotificationsController.php:L66-L68` |
 
 ## 6. Controls not found in the analysed repositories
 
@@ -241,5 +261,12 @@ Added on 18 December 2026, to be placed in the list by the owners:
 - S13: Slack webhook addresses in a repository.
 - P13 to P15: phone numbers, message text and email addresses in `notifier-pusher` logs.
 - W8: unvalidated provider callbacks on the GymSales side of WhatsApp.
+
+Added in the second pass of 18 December 2026, also to be placed by the owners:
+
+- A10: an agreement link with no token on a public route.
+- A11: an online class link whose protection never expires.
+- W10: a webhook listener that leaves every check to its consumers.
+- S18: a shared secret in a debug log line.
 
 A2 moves down: by the gateway definitions the route is not published.

@@ -52,6 +52,19 @@ flowchart TD
     EXEC --> SNS["communications commands topic"]
 ```
 
+### B.1 Actions that are not a message chosen by staff
+
+*Added in the second pass of 18 December 2026. The first version of this document listed the task action as not read.*
+
+An action has one of three types: message, task, or instant message (`automations/triggers/src/main/java/com/glofox/automations/common/domain/entities/configurations/actions/ActionConfigurationType.java:L7-L12`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/ActionExecutorFactory.java:L37-L48`). Everything else in this document is about the first type.
+
+| Type | What it does | Reaches a member? | Evidence |
+|---|---|---|---|
+| Task | Posts a task for staff to a task-management service: who it is about, a name, a type (Email, Call, SMS, To-Do or Sales-Meeting), notes, and a due time at the end of the day in the location's time zone. The type is a label; a task of type SMS sends no SMS | No. It reaches staff, through a service whose code was not provided | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/task/TaskActionExecutor.java:L75-L100`, `automations/infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiTaskManagementClient.java:L50-L72`, `automations/triggers/src/main/java/com/glofox/automations/triggers/domain/entities/configurations/actions/TaskType.java:L8-L16` |
+| Instant message | Sends a fixed email at once when a member asks to cancel a membership or an add-on. The email goes to the member with the location in copy, is marked as not marketing, and comes from a template file in this repository | Yes, by email | `automations/interfaces/events/src/main/java/com/glofox/automations/interfaces/events/RouteInstantActionEventCommandHandler.java:L109-L134`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/instant_actions/EmailInstantActionExecutor.java:L45-L50`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/InstantActionTemplateLoader.java:L41-L52` |
+
+A task step is handled by the same command handler as a message step. The duplicate guard of section H runs before the executor is chosen, so a target already handled by the trigger gets no second task, and the execution is recorded afterwards with the task identifier (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L60-L71`, `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L96-L99`). No interaction is written on the member's timeline for a task (`automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/ExecuteActionCommandHandler.java:L152-L155`). The consent check does not apply, because nothing is sent. Details, the default templates that contain tasks, and what is unknown about both types: [29](29-in-app-deep-dive.md), section B.4, and [33](33-forms-deep-dive.md), section B.6.
+
 ## C. Scheduled workflow triggers
 
 | Step | What happens | Evidence |
@@ -207,7 +220,7 @@ The records live in three collections: `trigger_target_executions`, `event_trigg
 | The `member-aggregate` service | Read on 18 December 2026: section F and [27](27-users-auth-and-audience-services.md), section D. The pipeline that fills its member copy is still not in the analysed repositories |
 | Deployed queue definitions for the `automations` queues | Read on 18 December 2026: section I and [24](24-messaging-infrastructure-and-alerting.md), section E.1 |
 | A tenth queue | The infrastructure defines ten queues for `automations`; the service configuration names nine. The tenth, `automations-execute-catalogue-workflow`, is fed by one event on a commands topic. No reference to it was found in the `automations` repository at the analysed commit (keyword search), so what consumes it is unknown |
-| The task action (creating a staff task instead of a message) | Not read |
+| The task action (creating a staff task instead of a message) | Read in the second pass of 18 December 2026: section B.1 and [29](29-in-app-deep-dive.md), section B.4. The task-management service that receives the task is not in the analysed repositories |
 
 ## L. Key functions
 

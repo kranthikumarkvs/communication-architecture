@@ -136,6 +136,23 @@ The service configuration of `automations` names nine queues (`automations/src/m
 
 The consumer of `crm-integrations-consent` is a service that is not in the analysed repositories.
 
+### E.3 Agreements, online classes and CRM integrations
+
+*Added in the second pass of 18 December 2026. These queues carry no message to a member themselves, but each sits on a path that ends in one or holds member data. The flows are in [32](32-video-deep-dive.md) and [33](33-forms-deep-dive.md).*
+
+| Queue | Receives | Maximum receives | Alarms found | Evidence |
+|---|---|---|---|---|
+| `electronic-agreements` | Five event names from three topics: a document provider webhook, membership bought, new member added, membership expired, membership cancelled | 2 | Age and depth of the queue; any message in its dead-letter queue | `gf-app-infra/modules.tf:L959-L975`, `gf-cloudwatch-alarms/modules.tf:L2159-L2184` |
+| `electronic-agreements-webhook` | One event name from its own topic | 1, the default of its variable; no environment file overrides it | Age and depth of the queue; any message in its dead-letter queue | `gf-app-infra/modules.tf:L977-L1000`, `gf-app-infra/variables.tf:L614-L638`, `gf-cloudwatch-alarms/modules.tf:L2186-L2211` |
+| `live-class-link` | Ten class and booking event names from three topics | 3 | None found | `gf-app-infra/modules.tf:L892-L905` |
+| `member-journey` | New member added, and an acknowledgement of a lead campaign merge | 2 (default) | Age of the oldest message; any message in its dead-letter queue | `gf-app-infra/modules.tf:L582-L594`, `gf-cloudwatch-alarms/modules.tf:L2235-L2259` |
+| `crm-integrations`, `crm-integrations-membership`, `crm-integrations-visits` | One topic each, no filter | 2 (default) | None found for the queues; one log alarm on the service | `gf-app-infra/modules.tf:L2374-L2412`, `gf-app-infra/modules.tf:L2429-L2447`, `gf-cloudwatch-alarms/modules.tf:L2216-L2230` |
+| `ghl` | Its own topic, no filter | 2 (default) | None found | `gf-app-infra/modules.tf:L3257-L3276` |
+
+Three things stand out. In production the agreements queues keep an unconsumed message for seven days, where the default for the queues in this document is one day (`gf-app-infra/variables.tf:L664-L667`, `gf-app-infra/configs/platform.tfvars:L62`; default in section C). A webhook event forwarded to the agreements webhook queue gets a single attempt. And the agreements function has its own alarms for latency, errors and error responses (`gf-cloudwatch-alarms/modules.tf:L2098-L2157`), while the live class link function and queue have none. The live class link topic and queue are switched off in eight of the named test environments (for example `gf-app-infra/configs/bartik.tfvars:L34-L35`).
+
+The consumers of `live-class-link`, `member-journey`, the three `crm-integrations` queues and `ghl` are not in the analysed repositories. The consumer of `electronic-agreements` is the agreements service in `gopkg`.
+
 ## F. Message archive on the topics
 
 | Fact | Evidence |

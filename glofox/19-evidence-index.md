@@ -4,6 +4,8 @@ A central list of the findings that matter most, each tied to one primary source
 
 *Extended on 18 December 2026 with the records for the repositories added that day: infrastructure, gateways, the older SMS path and `notifier-pusher`, the mailing-list link, the users and auth services, audiences, the GymSales side of WhatsApp and the Core API group push. Ten earlier records were updated where an added repository answered their stated limitation.*
 
+*Extended again on 18 December 2026, in a second pass, with 23 records for in-app, chat, voice, video and form-related communication. They have the prefix J and are discussed in the deep dives [29](29-in-app-deep-dive.md) to [33](33-forms-deep-dive.md), one for each of those areas.*
+
 ## How to read an entry
 
 Each record uses the same nine fields.
@@ -24,21 +26,21 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 
 ## Summary
 
-169 records.
+192 records.
 
 | Confidence | Records |
 |---|---|
-| CONFIRMED | 156 |
-| PARTIALLY VERIFIED | 6 |
+| CONFIRMED | 173 |
+| PARTIALLY VERIFIED | 9 |
 | CONTEXT ONLY | 5 |
-| NOT FOUND | 2 |
+| NOT FOUND | 5 |
 
 | Evidence type | Records |
 |---|---|
-| Direct code implementation | 139 |
-| Configuration | 4 |
+| Direct code implementation | 158 |
+| Configuration | 5 |
 | Automated test | 1 |
-| Infrastructure definition | 17 |
+| Infrastructure definition | 20 |
 | Documentation | 2 |
 | Meeting transcript | 6 |
 
@@ -209,6 +211,29 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Y-07 | GymSales side of WhatsApp | A delivery status is offered to Glofox only behind a per-company switch | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
 | Y-08 | GymSales side of WhatsApp | A route in `communications` that receives a GymSales delivery status | NOT FOUND | [28](28-gymsales-side-of-whatsapp.md) |
 | Y-09 | GymSales side of WhatsApp | WhatsApp message text is stored in a GymSales table | CONFIRMED | [28](28-gymsales-side-of-whatsapp.md) |
+| J-01 | In-app | The Core API serves the member's notification list and leaves out marketing entries for a member who has not opted in | CONFIRMED | [29](29-in-app-deep-dive.md) |
+| J-02 | In-app | An automation action can create a task for staff instead of sending a message | CONFIRMED | [29](29-in-app-deep-dive.md) |
+| J-03 | In-app | The task is posted to a task-management service whose code was not provided | PARTIALLY VERIFIED | [29](29-in-app-deep-dive.md) |
+| J-04 | Chat | The support-tool sync in `notifier-pusher` sends staff and skips members | CONFIRMED | [30](30-chat-deep-dive.md) |
+| J-05 | Chat | A live chat, chat widget, chat between members or chatbot | NOT FOUND | [30](30-chat-deep-dive.md) |
+| J-06 | Voice | Staff can record a phone call on a lead: two of fifteen interaction types are calls | CONFIRMED | [31](31-voice-deep-dive.md) |
+| J-07 | Voice | Code that places, receives, records or measures a phone call | NOT FOUND | [31](31-voice-deep-dive.md) |
+| J-08 | Video | A booking for an online class gets a confirmation template that carries a join link | CONFIRMED | [32](32-video-deep-dive.md) |
+| J-09 | Video | The join link is protected by a hash that has no expiry and no random part | CONFIRMED | [14](14-security-and-compliance.md) |
+| J-10 | Video | A live class link service exists as a topic, a queue, a function and a gateway | PARTIALLY VERIFIED | [32](32-video-deep-dive.md) |
+| J-21 | Video | A video on an announcement must be a YouTube address | CONFIRMED | [22](22-announcements-and-supporting-capabilities.md) |
+| J-23 | Video | A debug log line writes the text that is hashed for a join link, shared secret included | CONFIRMED | [14](14-security-and-compliance.md) |
+| J-11 | Forms | The agreements service sends a document at the provider with the provider's own emails switched off | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-12 | Forms | The provider email setting is false in the production stage file | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-13 | Forms | The link in a signature email is a public redirect with identifiers and no token | CONFIRMED | [14](14-security-and-compliance.md) |
+| J-14 | Forms | Provider webhooks are verified by the agreements service, after an unverified listener has queued them | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-15 | Forms | A child's signature request is emailed to the parent when a flag is on for the location | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-16 | Forms | A location keeps a wording for SMS marketing consent as one of its terms texts | CONFIRMED | [07](07-consent-management-deep-dive.md) |
+| J-17 | Forms | A location's registration questions are a free list on the location record | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-18 | Forms | The bot check for forms is a separate route that no form route requires | PARTIALLY VERIFIED | [14](14-security-and-compliance.md) |
+| J-19 | Forms | A cancellation request produces an email with the location in copy | CONFIRMED | [33](33-forms-deep-dive.md) |
+| J-20 | Forms | The publisher of the two cancellation-request commands | NOT FOUND | [33](33-forms-deep-dive.md) |
+| J-22 | Forms | The agreements queues have alarms for age, depth and dead-letter messages | CONFIRMED | [24](24-messaging-infrastructure-and-alerting.md) |
 | N-01 | Meeting context | The monolith no longer uses SendGrid directly | CONTEXT ONLY | [00](00-executive-summary.md) |
 | N-02 | Meeting context | WhatsApp reuses another product's integration and may be rebuilt | CONTEXT ONLY | [06](06-whatsapp-deep-dive.md) |
 | N-03 | Meeting context | One Twilio sub-account per location | CONFIRMED | [09](09-provider-integrations.md) |
@@ -2708,6 +2733,361 @@ To open a source: join Repository and File under the `glofoxinc/` folder and go 
 | Confidence | CONFIRMED |
 | Limitations | No clean-up job for the table was found by keyword search. |
 | Discussed in | [28](28-gymsales-side-of-whatsapp.md) |
+
+### In-app
+
+**J-01**
+
+| Field | Value |
+|---|---|
+| Finding | The Core API serves the member's notification list and leaves out marketing entries for a member who has not opted in |
+| Explanation | The action loads the member, adds a marketing exclusion when the member has not opted in, and returns direct and broadcast notifications, newest first. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Notifications/Http/NotificationsController.php` |
+| Function/Class | `search` |
+| Line Reference | L46-L92 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A second implementation exists in `push-notifications`. Which one each app version calls is client behaviour. |
+| Discussed in | [29](29-in-app-deep-dive.md) |
+
+**J-02**
+
+| Field | Value |
+|---|---|
+| Finding | An automation action can create a task for staff instead of sending a message |
+| Explanation | The executor builds a task with a name, a type, notes, a workflow label and a due time at the end of the day in the location's time zone. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/task/TaskActionExecutor.java` |
+| Function/Class | `buildTaskRequest` |
+| Line Reference | L75-L100 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The task type is a label. A task of type SMS or Call sends and dials nothing. |
+| Discussed in | [29](29-in-app-deep-dive.md) |
+
+**J-03**
+
+| Field | Value |
+|---|---|
+| Finding | The task is posted to a task-management service whose code was not provided |
+| Explanation | The client posts to a tasks path under the location and raises an error on a response outside the success range. |
+| Repository | `automations` |
+| File | `infrastructure/src/main/java/com/glofox/automations/infrastructure/clients/GlofoxApiTaskManagementClient.java` |
+| Function/Class | `createTask` |
+| Line Reference | L50-L72 |
+| Evidence Type | Direct code implementation |
+| Confidence | PARTIALLY VERIFIED |
+| Limitations | What the receiving service does with a task, and whether staff are notified, is not visible. |
+| Discussed in | [29](29-in-app-deep-dive.md) |
+
+### Chat
+
+**J-04**
+
+| Field | Value |
+|---|---|
+| Finding | The support-tool sync in `notifier-pusher` sends staff and skips members |
+| Explanation | A list of four staff roles is checked before anything is sent; any other user type returns early. |
+| Repository | `glofox` |
+| File | `packages/notifier-pusher/src/Domain/Task/IntercomUserCreate.ts` |
+| Function/Class | `adminRoles`, `execute` |
+| Line Reference | L16-L40 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The vendor's account settings and what it stores are outside the repositories. |
+| Discussed in | [30](30-chat-deep-dive.md) |
+
+**J-05**
+
+| Field | Value |
+|---|---|
+| Finding | A live chat, chat widget, chat between members or chatbot |
+| Explanation | The nearest thing found is the staff conversation view, which lists SMS messages for a member. |
+| Repository | `communications` |
+| File | `cmd/communications/internal/usecases/conversations/service.go` |
+| Function/Class | `ListConversationByUserID` |
+| Line Reference | L83-L135 |
+| Evidence Type | Direct code implementation |
+| Confidence | NOT FOUND |
+| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 30, section H. Front ends were not analysed. |
+| Discussed in | [30](30-chat-deep-dive.md) |
+
+### Voice
+
+**J-06**
+
+| Field | Value |
+|---|---|
+| Finding | Staff can record a phone call on a lead: two of fifteen interaction types are calls |
+| Explanation | The list of interaction types holds "called and connected" and "called and no answer" beside the types written by the send paths. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Interactions/InteractionIdentifier.php` |
+| Function/Class | `InteractionIdentifier` |
+| Line Reference | L15-L31 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | A record that a call happened. Nothing checks the member's consent for phone calls. |
+| Discussed in | [31](31-voice-deep-dive.md) |
+
+**J-07**
+
+| Field | Value |
+|---|---|
+| Finding | Code that places, receives, records or measures a phone call |
+| Explanation | The only voice-related code found is a capability flag in the model of a provider phone number. |
+| Repository | `gopkg` |
+| File | `pkg/clients/sms/domain/twilio.go` |
+| Function/Class | `Capabilities` |
+| Line Reference | L11-L15 |
+| Evidence Type | Direct code implementation |
+| Confidence | NOT FOUND |
+| Limitations | Keyword search of the thirteen Glofox repositories, listed in document 31, section H. |
+| Discussed in | [31](31-voice-deep-dive.md) |
+
+### Video
+
+**J-08**
+
+| Field | Value |
+|---|---|
+| Finding | A booking for an online class gets a confirmation template that carries a join link |
+| Explanation | The listener asks for the live link of the booking and, when one exists, uses the online class template in place of the standard one. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Events/Listeners/SendBookingConfirmation.php` |
+| Function/Class | `LIVE_EVENT_LINK`, `ONLINE_CLASS_BOOKING_CONFIRMATION` |
+| Line Reference | L49-L58 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | Email only. The link also travels in booking events. |
+| Discussed in | [32](32-video-deep-dive.md) |
+
+**J-09**
+
+| Field | Value |
+|---|---|
+| Finding | The join link is protected by a hash that has no expiry and no random part |
+| Explanation | The token is a hash of the class identifier, the member identifier and one shared secret. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Events/Generators/OnlineEventUrlGenerator.php` |
+| Function/Class | `generateToken` |
+| Line Reference | L46-L51 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | What the receiving service checks is not visible. Read from code; not tested. The same formula is written in three other places; see J-23. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**J-10**
+
+| Field | Value |
+|---|---|
+| Finding | A live class link service exists as a topic, a queue, a function and a gateway |
+| Explanation | The queue takes ten class and booking event names from three topics and allows three receives; the gateway has a request check on a signature header. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `lcl_sqs_queues`, `lcl_lambda`, `lcl_apigateway` |
+| Line Reference | L881-L946 |
+| Evidence Type | Infrastructure definition |
+| Confidence | PARTIALLY VERIFIED |
+| Limitations | The service's code was not provided. No alarm for the queue or the function was found. |
+| Discussed in | [32](32-video-deep-dive.md) |
+
+**J-21**
+
+| Field | Value |
+|---|---|
+| Finding | A video on an announcement must be a YouTube address |
+| Explanation | The validation rules hold a pattern for the two YouTube domains and messages for a missing or malformed address. |
+| Repository | `communications` |
+| File | `cmd/communications/internal/usecases/announcements/validation/upsert/rules.go` |
+| Function/Class | `youtubeDomainsPattern` |
+| Line Reference | L12-L21 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The address is stored. Nothing is uploaded or played by Glofox code. |
+| Discussed in | [22](22-announcements-and-supporting-capabilities.md) |
+
+**J-23**
+
+| Field | Value |
+|---|---|
+| Finding | A debug log line writes the text that is hashed for a join link, shared secret included |
+| Explanation | Before hashing, the controller formats the class identifier, the member identifier and the secret into a debug message. |
+| Repository | `glofox` |
+| File | `packages/booking-api/src/API/Controller/GympassWebhookController.ts` |
+| Function/Class | `liveStreamServiceSalt` |
+| Line Reference | L269 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The production deployment file sets the log level to info and the development one to debug. No log was inspected. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+### Forms
+
+**J-11**
+
+| Field | Value |
+|---|---|
+| Finding | The agreements service sends a document at the provider with the provider's own emails switched off |
+| Explanation | The request sets a silent flag to the opposite of the setting for sending emails. |
+| Repository | `gopkg` |
+| File | `cmd/electronic-agreements/drivers/document/pandadoc/document.go` |
+| Function/Class | `Send` |
+| Line Reference | L287-L292 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The setting is false in all thirteen stage files; the running value was not observed. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-12**
+
+| Field | Value |
+|---|---|
+| Finding | The provider email setting is false in the production stage file |
+| Explanation | The stage file sets the provider email switch to false. |
+| Repository | `gopkg` |
+| File | `infra/configs/plat.json` |
+| Function/Class | `EA_PANDADOC_SEND_EMAILS` |
+| Line Reference | L34 |
+| Evidence Type | Configuration |
+| Confidence | CONFIRMED |
+| Limitations | A configuration file, not observed runtime state. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-13**
+
+| Field | Value |
+|---|---|
+| Finding | The link in a signature email is a public redirect with identifiers and no token |
+| Explanation | The generator builds the address of the redirect route and adds the member, location and document identifiers and an optional reference as query values. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/ElectronicAgreements/Services/AgreementRedirectUrlGenerator.php` |
+| Function/Class | `generate` |
+| Line Reference | L23-L44 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | What the viewer or the provider's page asks of a visitor was not visible. Not tested. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**J-14**
+
+| Field | Value |
+|---|---|
+| Finding | Provider webhooks are verified by the agreements service, after an unverified listener has queued them |
+| Explanation | The queue handler validates the signature taken from the forwarded request before it handles the events. |
+| Repository | `gopkg` |
+| File | `cmd/electronic-agreements/usecases/events/pandadoc/event_handler.go` |
+| Function/Class | `HandleWebhookReceived`, `ValidateSignature` |
+| Line Reference | L96-L126 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The listener itself checks nothing; each consumer must. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-15**
+
+| Field | Value |
+|---|---|
+| Finding | A child's signature request is emailed to the parent when a flag is on for the location |
+| Explanation | The listener checks whether the user is a child and whether the flag is on, then sends a separate template to the parent. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Transactional/Events/Listeners/SendSignatureRequestMessage.php` |
+| Function/Class | `sendChildAgreementToParent` |
+| Line Reference | L76-L172 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The flag's value per location is runtime data. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-16**
+
+| Field | Value |
+|---|---|
+| Finding | A location keeps a wording for SMS marketing consent as one of its terms texts |
+| Explanation | The description of the type says it is shown when a member gives consent to receive SMS marketing. |
+| Repository | `api` |
+| File | `app/Model/TermsCondition.php` |
+| Function/Class | `get_type_desc` |
+| Line Reference | L79-L92 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | No link from a consent record to the version of the wording shown was found. |
+| Discussed in | [07](07-consent-management-deep-dive.md) |
+
+**J-17**
+
+| Field | Value |
+|---|---|
+| Finding | A location's registration questions are a free list on the location record |
+| Explanation | The location schema declares the questions as an array with no further structure. |
+| Repository | `api` |
+| File | `app/Model/Branch.php` |
+| Function/Class | `questions` |
+| Line Reference | L248-L249 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The kinds of question are decided by a front end that was not analysed. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-18**
+
+| Field | Value |
+|---|---|
+| Finding | The bot check for forms is a separate route that no form route requires |
+| Explanation | The controller verifies a token and answers success. The verifier class is used by this controller only. |
+| Repository | `api` |
+| File | `app/Glofox/Domain/Recaptcha/Http/RecaptchaVerificationController.php` |
+| Function/Class | `__invoke` |
+| Line Reference | L23-L32 |
+| Evidence Type | Direct code implementation |
+| Confidence | PARTIALLY VERIFIED |
+| Limitations | The front ends that would call it first were not analysed. |
+| Discussed in | [14](14-security-and-compliance.md) |
+
+**J-19**
+
+| Field | Value |
+|---|---|
+| Finding | A cancellation request produces an email with the location in copy |
+| Explanation | The executor reads the location's settings and adds its email address as a copy recipient before the content is filled in. |
+| Repository | `automations` |
+| File | `executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/instant_actions/EmailInstantActionExecutor.java` |
+| Function/Class | `getMessage` |
+| Line Reference | L43-L50 |
+| Evidence Type | Direct code implementation |
+| Confidence | CONFIRMED |
+| Limitations | The main recipient is the member; see the base executor. The template is a fixed file. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-20**
+
+| Field | Value |
+|---|---|
+| Finding | The publisher of the two cancellation-request commands |
+| Explanation | The queue definition filters on the two command names. No analysed code publishes them. |
+| Repository | `gf-app-infra` |
+| File | `modules.tf` |
+| Function/Class | `automations_instant_actions_sqs` |
+| Line Reference | L1596-L1609 |
+| Evidence Type | Infrastructure definition |
+| Confidence | NOT FOUND |
+| Limitations | The names occur only in `automations` and in this definition; see document 33, section H, row 5. |
+| Discussed in | [33](33-forms-deep-dive.md) |
+
+**J-22**
+
+| Field | Value |
+|---|---|
+| Finding | The agreements queues have alarms for age, depth and dead-letter messages |
+| Explanation | Four alarm modules cover the two agreement queues and their dead-letter queues. |
+| Repository | `gf-cloudwatch-alarms` |
+| File | `modules.tf` |
+| Function/Class | `ea-agreements-queue-alarms` |
+| Line Reference | L2159-L2211 |
+| Evidence Type | Infrastructure definition |
+| Confidence | CONFIRMED |
+| Limitations | An alarm definition, not evidence that an alarm fires or is watched. |
+| Discussed in | [24](24-messaging-infrastructure-and-alerting.md) |
 
 ### Meeting context
 

@@ -96,6 +96,20 @@ Anyone who can publish to the commands topic can send as any location. Access to
 | GymSales member sync for a namespace | Core DB `integrators`, an entry for GymSales that lists the namespace | Not traced | `glofox/packages/notifier-pusher/src/Domain/Task/GymSalesUserNotify.ts:L55-L121` |
 | Audiences: saved filter sets per location, plus defaults shared by all | The `audiences` service, collection `audiences` | Staff through the audiences API | `member-aggregate/cmd/audiences/domain/audience_response.go:L3-L18`, `member-aggregate/cmd/audiences/api/audiences.go:L66-L87`, `member-aggregate/cmd/audiences/repository/audiences_repository.go:L56-L64` |
 
+### Forms, agreements and online classes (second pass of 18 December 2026)
+
+| Setting | Stored in | Set by | Evidence |
+|---|---|---|---|
+| Waiver and terms texts by type, the SMS consent wording among them | Core DB, per location | Staff, through the Core API. The waiver and the membership-purchase text are also written to the agreements service | `api/app/Model/TermsCondition.php:L62-L65`, `api/app/Controller/TermsConditionsController.php:L149-L231` |
+| Agreement documents and their versions, one per trigger | Agreements service | Staff | `api/app/Config/routes/2.2/electronic_agreements.php:L7-L135`, `gopkg/cmd/electronic-agreements/usecases/agreement.go:L104-L127` |
+| Whether each of the three agreement emails and the online class confirmation is enabled | Core DB, with the other transactional templates | Staff | `api/app/Glofox/Domain/Transactional/Events/Listeners/SendSignatureRequestMessage.php:L90-L96` |
+| Registration questions | Core DB, on the location record; saving replaces the whole list | Staff | `api/app/Model/Branch.php:L248-L249`, `api/app/Controller/BranchesController.php:L130-L135` |
+| Marketing sources for leads | Per location; in production the path goes to a backend named `tags`, which was not analysed | Staff | `api/app/Config/routes/2.3/leads.php:L7-L29`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L1075-L1077` |
+| The online room that makes a class an online class | Core DB, one room per location, created when the location is created | The Core API, through the installer service | `api/app/Glofox/Domain/Branches/UseCase/InstallGlofoxDigital.php:L23-L31`, `gopkg/cmd/live-stream-installer/interfaces/command/create_online_facility_command.go:L31-L45` |
+| An address for a stream held elsewhere, per class | Core DB, on the class | Staff, when a class is saved | `api/app/Glofox/Domain/Events/Requests/UpsertEventRequest.php:L34` |
+
+Flows: [32](32-video-deep-dive.md) and [33](33-forms-deep-dive.md).
+
 ## 4. Tenant-specific logic written into code
 
 These are the places where a customer or region is named in source. Each one is a migration consideration, because a shared platform would need the rule as data.
@@ -139,6 +153,18 @@ Switches found in the services and infrastructure read on 18 December 2026:
 | Topic archive | Infrastructure definition, per environment | On in production | [24](24-messaging-infrastructure-and-alerting.md), section F |
 
 These are environment or product switches, not settings a customer can change.
+
+Switches found in the second pass of 18 December 2026:
+
+| Switch | Where it is evaluated | Effect | Evidence |
+|---|---|---|---|
+| `glofox-live` | The Core API and `communications` template lists, per location | Shows the online class booking confirmation template to staff | `api/app/Glofox/Domain/Transactional/Filters/OnlineBookingConfirmationTemplateFilter.php:L26-L39`, `communications/cmd/communications/internal/usecases/messages/identifiers.go:L27` |
+| `electronic-agreements` | The `communications` template list; the Core API checks enrolment before it creates or sends an agreement | Shows the agreement templates; lets the agreement actions run | `communications/cmd/communications/internal/usecases/messages/identifiers.go:L28`, `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L195-L197` |
+| A flag for parental signature | Core API, per location | A child's signature request goes to the parent | `api/app/Glofox/Domain/Transactional/Events/Listeners/SendSignatureRequestMessage.php:L76-L82` |
+| A flag for the agreement viewer | Core API, per location | The signature link leads to a viewer in place of the provider's page | `api/app/Glofox/Domain/ElectronicAgreements/Http/ElectronicAgreementsController.php:L376-L392` |
+| A flag for lead source capture | Core API, per location | Lead source fields are validated at registration and when a lead is created | `api/app/Controller/UsersController.php:L551-L559`, `api/app/Glofox/Domain/Leads/Http/LeadsController.php:L221-L224` |
+| The document provider's own emails | Agreements service, per stage | Off in every stage file | `gopkg/infra/configs/plat.json:L34` |
+| Live class link topic and queue | Infrastructure definition, per environment | Not created in eight test environments | `gf-app-infra/configs/bartik.tfvars:L34-L35` |
 
 ## 6. Environment-level configuration
 

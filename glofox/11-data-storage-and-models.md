@@ -33,6 +33,22 @@ Confidence for this document: CONFIRMED for names and fields, which come from th
 | Password-reset token | Core DB, on the member record | `users` | The token and its expiry. The stored token is read back and sent again until it expires | `users/cmd/users/internal/passwordreset/service.go:L56-L75` |
 | WhatsApp messages | A table in GymSales, another product | GymSales | Sender, recipient, text, status, read flag, provider identifier, the Glofox location reference | `gymsales/db/schema.rb:L984-L1006` |
 
+### 1.2 Stores found in the second pass of 18 December 2026
+
+Found while checking in-app, chat, voice, video and form-related communication. None of them is a message store; each holds data that a member typed into a form or that describes contact with a member. Flows are in [29](29-in-app-deep-dive.md), [30](30-chat-deep-dive.md), [31](31-voice-deep-dive.md) and [33](33-forms-deep-dive.md).
+
+| Store | Technology | Used by | What it holds | Evidence |
+|---|---|---|---|---|
+| Agreements | DynamoDB for the service's records; the signed document is at the document provider. Table names were not read | Agreements service in `gopkg` | Documents, versions and agreements: member, location, status, the platform an agreement was accepted on | `gopkg/cmd/electronic-agreements/serverless.yml:L26-L31`, `gopkg/cmd/electronic-agreements/usecases/agreement.go:L104-L127`, `api/app/Glofox/Domain/ElectronicAgreements/Platform.php:L9-L15` |
+| Waiver and terms texts | Core DB, through the monolith's terms model | `api` | A text per location and type, the SMS consent wording among them. The member record holds three acceptance flags | `api/app/Model/TermsCondition.php:L62-L65`, `api/app/Model/User.php:L365-L373` |
+| Registration questions and answers | Core DB, on the location and on the member | `api`, `users` | A list of questions per location; the member's answers, which can hold anything the location asked | `api/app/Model/Branch.php:L248-L249`, `api/app/Model/User.php:L374-L376` |
+| Interactions on a lead | Core DB, through the monolith's interaction model | `api`; also written by every send path | Type, description, time. Two types are phone calls that staff logged | `api/app/Glofox/Domain/Interactions/InteractionIdentifier.php:L17-L31`, `api/app/Glofox/Domain/Interactions/Http/InteractionsController.php:L186-L194` |
+| Lead source fields | Core DB, on the member's lead data | `api` | Contact source, marketing source with details and code, medium, status | `api/app/Glofox/Domain/Leads/Enums/LeadSchemaFields.php:L11-L20` |
+| Staff tasks | A task-management service that was not provided | `automations` creates them | Who the task is about, a name, a type, notes, a due time | `automations/common/src/main/java/com/glofox/automations/common/services/task_management/TaskRequest.java:L9-L21` |
+| Staff and location records at two support tools | The vendors' systems | `notifier-pusher`, `api`, `gopkg` | Staff email, phone, name and role; location name, website, city and country. No member records | `glofox/packages/notifier-pusher/src/Domain/Task/IntercomUserCreate.ts:L101-L112`, `api/app/Glofox/Domain/Clients/Legacy/LegacyCreateClientHandler.php:L453-L459` |
+
+No retention rule was found for any of these in the code read. The free-text answers and the cancellation reason a member writes can contain sensitive personal data; nothing in the analysed code classifies or limits them.
+
 **The Core API database is shared.** `communications`, `push-notifications` and Horus open it directly and read or write collections the monolith also uses. So do the `users` service, which writes the member's device, phone number and reset token, and `notifier-pusher`, which reads locations and partners and writes the mailing-list signing secret (`users/cmd/users/internal/device/internal/repository/repository.go:L40-L71`, `glofox/packages/notifier-pusher/src/Infra/MongoDB/MongoDBBranchRepository.ts:L49-L68`). There is no service boundary at the data layer. Examples: `communications` reads `users` and `branches` (`communications/cmd/communications/main.go:L267-L270`); Horus declares the same SMS collections that `communications` writes (`horus/app/src/messages/entities/MessageTransaction.ts:L52`, `communications/cmd/communications/internal/model/message_transactions.go:L14-L28`).
 
 ## 2. Collections and tables
@@ -218,5 +234,8 @@ A member "interaction" is written to the Core API for sends on every channel (`c
 | Device push tokens | Pusher `logs.devices[]`; `users.device` |
 | IP address | `user_consents_history.ip[]`, MySQL `pii_data` |
 | Provider secret | `message_configs.*.auth_token` |
+| Free text typed by a member (second pass, 18 Dec) | Answers to a location's registration questions on the member record; the reason in a cancellation request, which travels in a command and in the email it produces. See [33](33-forms-deep-dive.md), sections B.3 and B.6 |
+| Member name and email at a document provider (second pass, 18 Dec) | Sent when an agreement is created; what the provider keeps is outside the analysed repositories |
+| Staff contact details (second pass, 18 Dec) | Copied to two support tools for studio staff |
 
 Personal data in logs and traces is listed in [14](14-security-and-compliance.md).

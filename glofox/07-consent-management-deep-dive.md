@@ -323,6 +323,9 @@ The `communications` binary ships command-line jobs for consent: assign a schema
 | Quiet hours | Not part of consent. `automations` can hold an instant event trigger outside 09:00 to 20:00 location time; see [23](23-automations-send-decisions.md) |
 | Consent expiry or re-confirmation | Not found in the analysed repositories |
 | Country-to-schema mapping is hardcoded | `communications/cmd/communications/internal/usecases/consent/service.go:L132-L139` |
+| The wording a member accepts for SMS marketing is a free text per location, kept apart from the consent record. It may be empty, and nothing links a consent record to the version of the text that was shown (second pass, 18 Dec) | `api/app/Model/TermsCondition.php:L79-L92`, `api/app/Glofox/Response/Transformers/WaiversTransformer.php:L43-L45`; [33](33-forms-deep-dive.md), section B.2 |
+| The phone-call channel is recorded and never read. Nothing places calls, and a call that staff log on a lead is not checked against it (second pass, 18 Dec) | `api/app/Glofox/Domain/Interactions/Http/InteractionsController.php:L132-L201`; [31](31-voice-deep-dive.md) |
+| An event for a user created in a third-party CRM carries consent. No consumer of it was found in the analysed repositories, so how such consent reaches a member record is unknown (second pass, 18 Dec) | `communications/vendor/github.com/glofoxinc/message-libs-go/messages/crmintegrations/crmIntegrationUserCreatedV1.go:L9-L49`; [33](33-forms-deep-dive.md), section B.7 |
 
 ## IPS Part C answers for consent management
 

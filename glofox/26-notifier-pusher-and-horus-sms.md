@@ -2,11 +2,13 @@
 
 *Added on 18 December 2026. `notifier-pusher` is a package in the `glofox` repository, which was not part of the first analysis.*
 
+*Second pass of 18 December 2026: the Intercom tasks were read. They copy staff and location records to a support tool for studio staff and skip members. One task of the booking-partner runtime was also read. See [30](30-chat-deep-dive.md), section B.2, and [32](32-video-deep-dive.md), section B.1.*
+
 Confidence for this document: CONFIRMED for what the code and deployment files contain. Whether a path carries traffic today cannot be read from code; that limit is stated where it applies.
 
 ## A. What this document settles
 
-1. **`notifier-pusher` is not a notification sender in the usual sense.** It turns internal events into calls to outside systems: partner webhooks, a mailing-list provider, a customer-messaging provider, the GymSales system, and Twilio for SMS. It sends no email and no push message. This answers gap §1 in [17](17-unknowns-and-gaps.md).
+1. **`notifier-pusher` is not a notification sender in the usual sense.** It turns internal events into calls to outside systems: partner webhooks, a mailing-list provider, a support tool for studio staff, the GymSales system, and Twilio for SMS. It sends no email and no push message. This answers gap §1 in [17](17-unknowns-and-gaps.md).
 2. **The Horus SMS path is complete and deployed.** Horus publishes an event, `notifier-pusher` picks it up and calls **Twilio Notify**. Two containers are configured for that step in production.
 3. **The caller of the Horus refund route is `notifier-pusher`.** It reports a failed Twilio call so that Horus can refund the credits.
 4. **`notifier-pusher` is part of a two-way link with a mailing-list provider that changes consent.** It registers a webhook at the provider, and the Core API receives it: a subscribe or unsubscribe at the provider becomes email consent on or off in Glofox. A bulk sync in `notifier-pusher` can write the same thing.
@@ -35,7 +37,7 @@ Eight runtime names exist in code (`glofox/packages/notifier-pusher/src/envSchem
 | Default | Partner webhooks and the GymSales member sync | 2, 12 | `glofox/.circleci/deployment-config/notifier-pusher-default/platform.tfvars:L5-L6` |
 | Twilio integration | Sends SMS for the Horus path | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-twilio/platform.tfvars:L5-L6` |
 | Mailchimp integration | Mailing-list sync | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-mailchimp/platform.tfvars:L5-L6` |
-| Intercom integration | Customer-messaging sync | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-intercom/platform.tfvars:L5-L6` |
+| Intercom integration | Copies staff and location records to a support tool for studio staff; members are skipped ([30](30-chat-deep-dive.md), section B.2) | 2, 6 | `glofox/.circleci/deployment-config/notifier-pusher-integrations-intercom/platform.tfvars:L5-L6` |
 | A booking-partner runtime and two brand runtimes | Partner-specific | Not read | `glofox/packages/notifier-pusher/src/services.ts:L102-L111` |
 
 A decision record from about December 2024 lists a fourth integration runtime, for "Glofox automated message" (`glofox/packages/notifier-pusher/0003_integrations-refactor.md:L20-L23`, Documentation), and the infrastructure registers a service of that name (`gf-app-infra/variables.tf:L1301`). No runtime of that name exists in the code at the analysed commit, and the one HTTP client that posts an automated message to Horus is registered but used by no task (`glofox/packages/notifier-pusher/src/Infra/Http/HorusMessageHttpClient.ts:L14-L26`; keyword search for the class name finds only its registration). NOT FOUND as a working path.
@@ -49,7 +51,7 @@ flowchart LR
     TR --> T2(["notifier-pusher-triage topic<br/>label in the event attribute"])
     T2 -->|"TWILIO"| QT[["Twilio integration queue"]] --> RT["Twilio runtime"] --> TW["Twilio Notify"]
     T2 -->|"MAILCHIMP"| QM[["Mailchimp queue"]] --> RM["Mailchimp runtime"] --> MC["Mailing-list provider"]
-    T2 -->|"INTERCOM"| QI[["Intercom queue"]] --> RI["Intercom runtime"] --> IC["Customer-messaging provider"]
+    T2 -->|"INTERCOM"| QI[["Intercom queue"]] --> RI["Intercom runtime"] --> IC["Support tool for studio staff"]
     T2 -->|"DEFAULT and partner labels"| QD[["Default and partner queues"]] --> RD["Default and partner runtimes"] --> PW["Partner webhooks,<br/>GymSales"]
 ```
 
@@ -218,8 +220,8 @@ G5 and G10 were read from control flow and were not exercised.
 
 | Item | Status |
 |---|---|
-| The booking-partner runtime and the two brand runtimes | Not read; outside messaging |
-| The Intercom tasks | Listed, not read |
+| The booking-partner runtime and the two brand runtimes | Not read; outside messaging. One exception, read in the second pass of 18 December: the task that confirms a booking to the partner passes the online class link ([32](32-video-deep-dive.md), section B.1) |
+| The Intercom tasks | Read in the second pass of 18 December. Staff and location records only ([30](30-chat-deep-dive.md), section B.2) |
 | The `notifier-webhooks`, `auth`, `booking` and `booking-api` packages of the same repository | Not read, except the files in `auth` cited in [27](27-users-auth-and-audience-services.md) |
 | Contents of the `integrators` collection: which partners exist and which events they subscribed to | Runtime data; not inspected by design |
 | Whether the Horus path carries traffic | Not derivable from code |

@@ -17,7 +17,7 @@ There is no single template system. Message content comes from **six separate pl
 | 5 | WhatsApp templates | WhatsApp | GymSales users, per company. An administrator marks a template approved and enters the provider's content identifier (18 Dec) | GymSales | `communications/cmd/communications/internal/usecases/gymsales_templates/apihandler.go:L49-L52`, `gymsales/app/controllers/api/v1/templates_controller.rb:L25-L93`, `gymsales/app/controllers/admin/templates_controller.rb:L29` |
 | 6 | Legacy SMS templates | SMS | Not traced | Core DB `message_templates` | `horus/app/src/messages/entities/MessageTemplate.ts:L4-L24` |
 
-Five further kinds of fixed wording behave like templates. The last two were found on 18 December 2026:
+Eight further kinds of fixed wording behave like templates. Rows four and five were found on 18 December 2026, and the last three in the second pass that day:
 
 | Wording | Stored in | Evidence |
 |---|---|---|
@@ -26,6 +26,9 @@ Five further kinds of fixed wording behave like templates. The last two were fou
 | Unsubscribe confirmation and result pages | Compiled into `communications` | `communications/cmd/communications/internal/usecases/unsubscribe/handler.go:L89-L102` |
 | Sign-in code, account verification code and "password has changed" emails | Three HTML files inside `auth-v2`, with subjects fixed in code. English only; a location cannot edit them | `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L95`, `auth-v2/cmd/auth-v2/usecase/notifications/send_change_password_notification.go:L69-L82` |
 | WhatsApp first-contact consent notice | A text constant in GymSales, sent as a template before the first message to a recipient | `gymsales/app/models/template.rb:L29`, `gymsales/app/models/external_whatsapp.rb:L135-L172` |
+| Cancellation-request emails for a membership and for an add-on | Two files inside `automations`. English only; a location cannot edit them ([33](33-forms-deep-dive.md), section B.6) | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/InstantActionTemplateLoader.java:L16-L20`, `automations/executors/src/main/resources/templates/membership_cancellation_request_email.json:L2-L10` |
+| Waiver and terms texts, among them the SMS consent waiver shown when a member agrees to SMS marketing | Per location in the Core API. The waiver and the membership-purchase text are also written to the agreements service ([33](33-forms-deep-dive.md), section B.2) | `api/app/Model/TermsCondition.php:L79-L92`, `api/app/Controller/TermsConditionsController.php:L149-L231` |
+| Agreement documents that a member signs | Documents and versions in the agreements service; the signing page is at the document provider ([33](33-forms-deep-dive.md), section B.1) | `gopkg/cmd/electronic-agreements/usecases/agreement.go:L104-L127` |
 
 ## B. Technical architecture
 
@@ -81,6 +84,8 @@ Rendering is split. `automations` resolves its own merge tags and sends finished
 | 6 | Copy recipients from the template become CC and BCC | `communications/cmd/communications/internal/usecases/sendmail/from_template.go:L78-L86` |
 
 Two facts added on 18 December 2026. The production route table sends `/messages`, `/messages/{proxy+}` and `/2.0/messages/{proxy+}` to the Core API, so step 1 is served by the Core API implementation in production and the copy in `communications` is not yet the one staff reach (`gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L253-L260`, `gf-routing-infra/configs/routes/apigw-routing-plat.tfvars:L739-L742`). Steps 2 to 6 run in `communications` whenever a command asks for a template by identifier, and the only publisher of such a command found is the password-reset flow in `users`, with the identifier `RESET_PASSWORD` and three variables (`users/cmd/users/internal/notifications/internal/wire/wire.go:L12-L21`, `users/cmd/users/internal/notifications/internal/mapper/password_reset.go:L17-L31`).
+
+**Templates that staff see only when a feature is on (second pass of 18 December 2026).** The online class booking confirmation is left out of the list unless the location has the live feature, and the signature request and the signed confirmation unless electronic agreements are on for the location. The same two filters exist in the Core API and in `communications`: `api/app/Glofox/Domain/Transactional/Filters/OnlineBookingConfirmationTemplateFilter.php:L26-L39`, `communications/cmd/communications/internal/usecases/messages/service.go:L87-L90`, `communications/cmd/communications/internal/usecases/messages/list_mapper.go:L139-L167`. The 23 identifiers that `communications` accepts are listed in `communications/cmd/communications/internal/usecases/messages/identifiers.go:L4-L26`. What these templates carry is in [32](32-video-deep-dive.md), section B.1, and [33](33-forms-deep-dive.md), section B.1.
 
 A template record carries: subject, content, enabled flag, identifier, triggers, copy recipients, layout name and declared variables. Defaults add type, description, name, a "configurable" flag and an "excluded" flag (`communications/cmd/communications/internal/model/transactional_message.go:L18-L49`).
 
@@ -196,6 +201,8 @@ The Core API is the exception. When it renders a transactional email it sets a t
 | Emails from `auth-v2` are outside every template mechanism: English only, not editable per location (18 Dec) | `auth-v2/cmd/auth-v2/usecase/mfa/mfa.go:L79-L95` |
 | WhatsApp approval is a manual flag in another product; a template can be marked approved there and still be rejected by the provider at send time (18 Dec) | `gymsales/app/controllers/admin/templates_controller.rb:L29`, `gymsales/app/workers/external_whatsapp_sender_worker.rb:L143-L167` |
 | WhatsApp templates accept three variables | `communications/cmd/communications/internal/usecases/whatsapp/send/service.go:L756-L763` |
+| The two cancellation-request emails are fixed files: English only, not editable per location (18 Dec, second pass) | `automations/executors/src/main/java/com/glofox/automations/executors/application/commands/actions/execute/action_executors/message/email/InstantActionTemplateLoader.java:L41-L52` |
+| The wording a member accepts for SMS marketing is a free text per location, may be empty, and is not linked to the consent record (18 Dec, second pass) | `api/app/Model/TermsCondition.php:L79-L92`, `api/app/Glofox/Response/Transformers/WaiversTransformer.php:L43-L45` |
 
 ## IPS Part C answers for communication templates
 
